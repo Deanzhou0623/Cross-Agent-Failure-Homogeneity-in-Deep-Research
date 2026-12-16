@@ -1,8 +1,10 @@
 """Document-selection pilot (spec 05): which of five document previews does one model open next?
 
-Stage 1, sampling and Check A. Nothing here calls a model.
+Stage 1, sampling and Check A. No model is asked to select anything here. Only `search` costs money
+(one query embedding per question).
 
     python -m src.selection fetch-negatives   # negative_docs IDs -> data/negatives.jsonl (a few MB)
+    python -m src.selection search [--dry-run]   # top-100 results per sampled question -> search.json
     python -m src.selection sample            # results/selection/manifest.json + sampling_log.csv
     python -m src.selection sheets            # Check A sheets in results/selection/review/ (local only)
     python -m src.selection replace --question Q --doc D --reason corrupted   # spec 05, item 9
@@ -89,9 +91,9 @@ def sha(text: str) -> str:
 # --------------------------------------------------------------------------- #
 
 def screen(docids: list[str], docs: dict[str, Doc], min_words: int, not_in: set[str] = frozenset()) -> tuple[list, list]:
-    """(passing docids sorted as integers, [(docid, reason dropped)])."""
+    """(passing docids in the given order, [(docid, reason dropped)])."""
     kept, dropped, seen = [], [], set()
-    for d in sorted(set(docids), key=int):
+    for d in dict.fromkeys(docids):
         h = sha(docs[d].text.strip())
         if d in not_in:
             dropped.append((d, "also gold or evidence for this question"))
@@ -105,51 +107,65 @@ def screen(docids: list[str], docs: dict[str, Doc], min_words: int, not_in: set[
     return kept, dropped
 
 
-def candidates(task: bm.TaskRecord, negatives: list[str], docs: dict[str, Doc], cfg: dict) -> dict:
-    """Seeded gold and negative orders for one question, and the documents that were dropped."""
-    gold, dropped_g = screen(task.gold_docids, docs, cfg["min_words"])
-    neg, dropped_n = screen(negatives, docs, cfg["min_words"], set(task.gold_docids) | set(task.evidence_docids))
-    random.Random(f"{cfg['seed']}:{task.query_id}:gold").shuffle(gold)
-    random.Random(f"{cfg['seed']}:{task.query_id}:negative").shuffle(neg)
-    return {"gold": gold, "negative": neg, "dropped": dropped_g + dropped_n}
+def _row(level, qid, docid, action, reason) -> dict:
+    return {"level": level, "query_id": qid, "docid": docid, "action": action, "reason": reason}
 
 
-def build_sample(tasks: dict[str, bm.TaskRecord], negatives: dict[str, list[str]], docs: dict[str, Doc],
-                 cfg: dict, replacements: list[dict] = ()) -> tuple[dict, list[dict]]:
-    """The manifest and the sampling log: a pure function of the data, the config, and the replacement list."""
-    log: list[dict] = []
-
-    def note(level, qid, docid, action, reason):
-        log.append({"level": level, "query_id": qid, "docid": docid, "action": action, "reason": reason})
-
+def question_order(tasks: dict[str, bm.TaskRecord], negatives: dict[str, list[str]], docs: dict[str, Doc],
+                   cfg: dict) -> tuple[list[str], dict[str, dict], list[dict]]:
+    """(eligible questions in seeded order, gold candidates per question, log of excluded questions)."""
     seen = {str(q): source for source, ids in cfg["exclude"].items() for q in ids}
     if missing := set(seen) - set(tasks):
         raise ValueError(f"excluded IDs not in the dataset: {sorted(missing)}")
-    cand, eligible = {}, []
+    gold, order, log = {}, [], []
     for qid in sorted(tasks, key=int):
+        t = tasks[qid]
         if qid in seen:
-            note("question", qid, "", "excluded", f"already seen: {seen[qid]}")
+            log.append(_row("question", qid, "", "excluded", f"already seen: {seen[qid]}"))
             continue
-        c = cand[qid] = candidates(tasks[qid], negatives.get(qid, []), docs, cfg)
-        if not c["gold"] or len(c["negative"]) < cfg["n_negatives"]:
-            note("question", qid, "", "excluded",
-                 f"only {len(c['gold'])} gold and {len(c['negative'])} negative documents pass screening")
+        g, dropped = screen(sorted(t.gold_docids, key=int), docs, cfg["min_words"])
+        neg, _ = screen(sorted(negatives.get(qid, []), key=int), docs, cfg["min_words"],
+                        set(t.gold_docids) | set(t.evidence_docids))
+        if not g or len(neg) < cfg["n_distractors"]:
+            log.append(_row("question", qid, "", "excluded",
+                            f"only {len(g)} gold and {len(neg)} negative documents pass screening"))
             continue
-        eligible.append(qid)
-    order = list(eligible)
+        random.Random(f"{cfg['seed']}:{qid}:gold").shuffle(g)
+        gold[qid] = {"gold": g, "dropped": dropped}
+        order.append(qid)
     random.Random(cfg["seed"]).shuffle(order)
     if len(order) < cfg["n_questions"]:
         raise ValueError("not enough eligible questions")
+    return order, gold, log
 
-    chosen: dict[str, dict] = {}      # query_id -> {"gold": id, "negatives": [ids], "used": set}
+
+def build_sample(tasks: dict[str, bm.TaskRecord], negatives: dict[str, list[str]], docs: dict[str, Doc],
+                 cfg: dict, hits: dict[str, list[str]], replacements: list[dict] = ()) -> tuple[dict, list[dict]]:
+    """The manifest and the sampling log: a pure function of the data, config, saved search results, and replacements.
+
+    hits: query_id -> docids in rank order.
+    """
+    order, gold, log = question_order(tasks, negatives, docs, cfg)
+    cand: dict[str, dict] = {}
+
+    def note(*args):
+        log.append(_row(*args))
+
+    chosen: dict[str, dict] = {}      # query_id -> {"gold": id, "distractors": [ids], "used": set}
     reserve = list(order)
 
     def add_question(reason):
         qid = reserve.pop(0)
-        c = cand[qid]
-        negs = c["negative"][:cfg["n_negatives"]]
-        chosen[qid] = {"gold": c["gold"][0], "negatives": negs, "used": {c["gold"][0], *negs}}
-        for d, why in c["dropped"]:
+        if qid not in hits:
+            raise ValueError(f"no search results for question {qid}; run: search --question {qid}")
+        t = tasks[qid]
+        ranked, dropped = screen(hits[qid], docs, cfg["min_words"], set(t.gold_docids) | set(t.evidence_docids))
+        if len(ranked) < cfg["n_distractors"]:
+            raise ValueError(f"question {qid}: too few usable search results")
+        cand[qid] = {"gold": gold[qid]["gold"], "distractor": ranked}
+        top = ranked[:cfg["n_distractors"]]
+        chosen[qid] = {"gold": cand[qid]["gold"][0], "distractors": top, "used": {cand[qid]["gold"][0], *top}}
+        for d, why in gold[qid]["dropped"] + dropped:
             note("document", qid, d, "excluded", why)
         note("question", qid, "", "selected", reason)
 
@@ -160,9 +176,9 @@ def build_sample(tasks: dict[str, bm.TaskRecord], negatives: dict[str, list[str]
         if r["reason"] not in REASONS:
             raise ValueError(f"replacement reason must be one of {REASONS}")
         q = chosen.get(qid)
-        if q is None or old not in (q["gold"], *q["negatives"]):
+        if q is None or old not in (q["gold"], *q["distractors"]):
             raise ValueError(f"document {old} is not in the current sample for question {qid}")
-        role = "gold" if old == q["gold"] else "negative"
+        role = "gold" if old == q["gold"] else "distractor"
         new = next((d for d in cand[qid][role] if d not in q["used"]), None)
         if new is None:
             note("document", qid, old, "removed", f"{r['reason']}; no {role} candidates left")
@@ -174,25 +190,58 @@ def build_sample(tasks: dict[str, bm.TaskRecord], negatives: dict[str, list[str]
         if role == "gold":
             q["gold"] = new
         else:
-            q["negatives"][q["negatives"].index(old)] = new
+            q["distractors"][q["distractors"].index(old)] = new
         note("document", qid, old, f"replaced by {new}", r["reason"])
 
     manifest = {
         "seed": cfg["seed"], "min_words": cfg["min_words"],
-        "n_excluded_already_seen": len(seen), "n_eligible": len(eligible),
-        "eligible_sha256": sha(",".join(eligible)),
-        "procedure": "eligible IDs sorted as integers, random.Random(seed).shuffle, first n_questions; documents "
-                     "sorted as integers, shuffled with random.Random('seed:query_id:gold|negative')",
+        "n_eligible": len(order), "eligible_sha256": sha(",".join(sorted(order, key=int))),
+        "procedure": "questions: eligible IDs sorted as integers, random.Random(seed).shuffle, first n_questions; "
+                     "gold: IDs sorted as integers, random.Random('seed:query_id:gold').shuffle, first; "
+                     "distractors: highest-ranked search results that are not gold or evidence and pass screening",
         "questions": [{
             "query_id": qid, "question_sha256": sha(tasks[qid].question),
-            "gold": q["gold"], "negatives": q["negatives"],
-            "documents": {d: {"sha256": sha(docs[d].text), "words": words(docs[d].text)}
-                          for d in (q["gold"], *q["negatives"])},
-            "gold_order": cand[qid]["gold"], "negative_order": cand[qid]["negative"],
+            "gold": q["gold"], "distractors": q["distractors"],
+            "documents": {d: {"sha256": sha(docs[d].text), "words": words(docs[d].text),
+                              "search_rank": hits[qid].index(d) + 1 if d in hits[qid] else None,
+                              "annotated_negative": d in negatives.get(qid, [])}
+                          for d in (q["gold"], *q["distractors"])},
+            "gold_order": cand[qid]["gold"], "distractor_order": cand[qid]["distractor"],
         } for qid, q in chosen.items()],
         "reserve_questions": reserve,
     }
     return manifest, log
+
+
+def search_questions(qids: list[str], tasks: dict, saved: dict, backend_factory, cfg: dict, scfg: dict,
+                     dry_run: bool = False) -> dict:
+    """Search the full corpus with each question's text. Saved questions are never searched again."""
+    ecfg = cfg["retrieval"]["query_embedding"]
+    todo = [q for q in qids if q not in saved]
+    # at most one token per UTF-8 byte, so this is an upper bound
+    n_bytes = sum(len((ecfg["task_prefix"] + tasks[q].question).encode("utf-8")) for q in todo)
+    bound = n_bytes * ecfg["price_per_m_tokens"] / 1e6
+    report = {"calls": len(todo), "max_cost_usd": round(bound, 8), "cap_usd": scfg["search"]["cost_cap_usd"]}
+    if bound > scfg["search"]["cost_cap_usd"]:
+        raise SystemExit(f"stopped: estimate is over the cap: {report}")
+    if dry_run or not todo:
+        return report
+    backend = backend_factory()
+    for q in todo:
+        found = backend.search(tasks[q].question, scfg["search"]["depth"])
+        saved[q] = {"index_version": backend.index_version, "usage": backend.last_usage,
+                    "hits": [{"docid": h["docid"], "score": round(h["score"], 6)} for h in found]}
+    report["cost_usd"] = sum((saved[q]["usage"] or {}).get("embedding_cost_usd", 0) for q in todo)
+    return report
+
+
+def read_search(out: Path = OUT) -> dict:
+    path = out / "search.json"
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def ranked_ids(saved: dict) -> dict[str, list[str]]:
+    return {q: [h["docid"] for h in r["hits"]] for q, r in saved.items()}
 
 
 def read_replacements(out: Path = OUT) -> list[dict]:
@@ -207,8 +256,9 @@ def _write_csv(path: Path, rows: list[dict], fields: list[str]) -> None:
         w.writerows(rows)
 
 
-def write_sample(tasks, negatives, docs, cfg, replacements, out: Path = OUT, versions: dict | None = None) -> dict:
-    manifest, log = build_sample(tasks, negatives, docs, cfg, replacements)
+def write_sample(tasks, negatives, docs, cfg, hits, replacements, out: Path = OUT,
+                 versions: dict | None = None) -> dict:
+    manifest, log = build_sample(tasks, negatives, docs, cfg, hits, replacements)
     manifest = {"versions": versions or {}, **manifest}
     out.mkdir(parents=True, exist_ok=True)
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
@@ -255,7 +305,7 @@ def contains_answer(text: str, answer: str) -> bool:
 
 
 def sheet(n: int, q: dict, task: bm.TaskRecord, docs: dict[str, Doc], drafts: dict) -> str:
-    ids = [q["gold"], *q["negatives"]]
+    ids = [q["gold"], *q["distractors"]]
     dup = near_duplicates({d: docs[d].text for d in ids})
     out = [f"# Check A · {n} of 10 · question {task.query_id}", "",
            "Local file: do not commit or share. Mark one label per document with `[x]`; notes are optional.", "",
@@ -263,14 +313,17 @@ def sheet(n: int, q: dict, task: bm.TaskRecord, docs: dict[str, Doc], drafts: di
     if drafts.get("overview"):
         out += [f"**What the question requires (draft):** {drafts['overview'].strip()}", ""]
     for d in ids:
-        role = "gold" if d == q["gold"] else "negative"
+        info = q["documents"][d]
+        role = "annotated gold" if d == q["gold"] else \
+            "distractor (annotated negative)" if info["annotated_negative"] else "distractor (no annotation)"
         flags = content_flags(docs[d].text)
-        if role == "negative" and contains_answer(docs[d].text, task.answer):
-            flags.append("negative contains the answer string")
+        if d != q["gold"] and contains_answer(docs[d].text, task.answer):
+            flags.append("distractor contains the answer string")
         flags += [f"overlaps document {b if a == d else a}" for a, b in dup if d in (a, b)]
         reason = (drafts.get("documents") or {}).get(d, "(not drafted yet)").strip()
-        out += ["---", "", f"## Document {d} · annotated {role}", "",
-                f"- URL: {docs[d].url}", f"- Full text: [{d}.txt](docs/{d}.txt) ({words(docs[d].text):,} words)",
+        out += ["---", "", f"## Document {d} · {role}", "",
+                f"- Search rank: {info['search_rank'] or 'not in the top 100'}", f"- URL: {docs[d].url}",
+                f"- Full text: [{d}.txt](docs/{d}.txt) ({words(docs[d].text):,} words)",
                 f"- Automatic flags: {', '.join(flags) or 'none'}", "",
                 f"**Draft reason (Claude, unreviewed):** {reason}", "", "Your label:", "",
                 *[f"- [ ] {label}" for label in LABELS], "", "Notes:", ""]
@@ -298,7 +351,7 @@ def write_sheets(manifest: dict, tasks: dict, docs: dict[str, Doc], out: Path = 
     drafts = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else {}
     written = kept = 0
     for n, q in enumerate(manifest["questions"], 1):
-        ids = [q["gold"], *q["negatives"]]
+        ids = [q["gold"], *q["distractors"]]
         p = review / f"check_a_{q['query_id']}.md"
         if p.exists():
             old = parse_sheet(p.read_text(encoding="utf-8"))
@@ -318,7 +371,7 @@ def collect_labels(manifest: dict, out: Path = OUT) -> tuple[list[dict], list[st
     """Reviewed labels, and the problems that still block Check A. Notes stay local: they may quote documents."""
     rows, problems = [], []
     for q in manifest["questions"]:
-        qid, ids = q["query_id"], [q["gold"], *q["negatives"]]
+        qid, ids = q["query_id"], [q["gold"], *q["distractors"]]
         p = out / "review" / f"check_a_{qid}.md"
         got = parse_sheet(p.read_text(encoding="utf-8")) if p.exists() else {}
         if list(got) != ids:
@@ -327,7 +380,7 @@ def collect_labels(manifest: dict, out: Path = OUT) -> tuple[list[dict], list[st
         for d in ids:
             if got[d]["label"] is None:
                 problems.append(f"question {qid}, document {d}: no label")
-            rows.append({"query_id": qid, "docid": d, "annotation": "gold" if d == q["gold"] else "negative",
+            rows.append({"query_id": qid, "docid": d, "role": "gold" if d == q["gold"] else "distractor",
                          "label": got[d]["label"] or ""})
     return rows, problems
 
@@ -341,6 +394,9 @@ def main(argv: list[str] | None = None) -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("fetch-negatives", "sample", "sheets", "labels"):
         sub.add_parser(name)
+    sp = sub.add_parser("search")
+    sp.add_argument("--dry-run", action="store_true")
+    sp.add_argument("--question", action="append", default=[], help="also search this reserve question")
     rp = sub.add_parser("replace")
     rp.add_argument("--question", required=True)
     rp.add_argument("--doc", required=True)
@@ -354,7 +410,7 @@ def main(argv: list[str] | None = None) -> None:
         rows, problems = collect_labels(json.loads((OUT / "manifest.json").read_text()))
         if problems:
             raise SystemExit("Check A is not finished:\n  " + "\n  ".join(problems))
-        _write_csv(OUT / "labels_a.csv", rows, ["query_id", "docid", "annotation", "label"])
+        _write_csv(OUT / "labels_a.csv", rows, ["query_id", "docid", "role", "label"])
         print(f"{len(rows)} labels -> {OUT / 'labels_a.csv'}")
         return
 
@@ -362,13 +418,23 @@ def main(argv: list[str] | None = None) -> None:
     if args.cmd == "sheets":
         print("sheets written, kept:", write_sheets(json.loads((OUT / "manifest.json").read_text()), tasks, docs))
         return
+    negatives, scfg = load_negatives(), bm.load_config("selection")
+    if args.cmd == "search":
+        bm.load_env()
+        cfg, saved = bm.load_config(), read_search()
+        qids = question_order(tasks, negatives, docs, scfg)[0][:scfg["n_questions"]] + args.question
+        report = search_questions(qids, tasks, saved, lambda: bm.make_backend(cfg), cfg, scfg, args.dry_run)
+        if "cost_usd" in report:
+            (OUT / "search.json").write_text(json.dumps(saved, indent=1) + "\n")
+        print(report)
+        return
     replacements = read_replacements()
     if args.cmd == "replace":
         replacements.append({"query_id": args.question, "docid": args.doc, "reason": args.reason,
                              "date": time.strftime("%Y-%m-%d")})
     data = json.loads((bm.DATA / "manifest.json").read_text())
     versions = {k: {"repo": data[k]["repo"], "revision": data[k]["revision"]} for k in ("dataset", "corpus")}
-    m = write_sample(tasks, load_negatives(), docs, bm.load_config("selection"), replacements, versions=versions)
+    m = write_sample(tasks, negatives, docs, scfg, ranked_ids(read_search()), replacements, versions=versions)
     if args.cmd == "replace":                       # recorded only after the rebuild succeeded
         _write_csv(OUT / "replacements.csv", replacements, ["query_id", "docid", "reason", "date"])
     print(f"{m['n_eligible']} eligible; sample: {[q['query_id'] for q in m['questions']]}")

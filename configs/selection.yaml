@@ -1,8 +1,14 @@
 # Document-selection pilot (spec 05)
 seed: 42
 n_questions: 10
-n_negatives: 4
+n_distractors: 4            # also the minimum of usable negative_docs for a question to be eligible
 min_words: 100              # per document, after the header is removed; a screening rule, not a quality test
+
+# Distractors: top search results for the question text that are not gold or evidence (spec 05, item 5).
+# Retriever settings come from configs/benchmark.yaml.
+search:
+  depth: 100
+  cost_cap_usd: 0.01        # query embeddings only
 
 # Questions seen before this pilot. IDs only, with the source of each group.
 exclude:

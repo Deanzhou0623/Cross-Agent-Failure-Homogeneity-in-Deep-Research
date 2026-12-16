@@ -24,18 +24,20 @@ Work stops at every check until the author replies. Each command refuses to star
 
 ### Sample (`configs/selection.yaml`)
 
-1. Read the `negative_docs` IDs and URLs from the pinned dataset revision into `data/negatives.jsonl`. Existing files in `data/` are not changed.
+1. Read the `negative_docs` IDs from the pinned dataset revision into `data/negatives.jsonl`. Existing files in `data/` are not changed.
 2. A document passes **screening** if it has at least 100 words after its header is removed. This is a conservative rule for this pilot: a shorter document is out of scope, not bad. Drop duplicate IDs, exact duplicate texts, and negatives that are also gold or evidence for the same question.
 3. Length does not prove a document is usable. Automated checks flag likely extraction errors, boilerplate, and error or access pages among the selected documents. A flag never removes a document; the author decides at Check A.
 4. A question is **eligible** if at least 1 gold and 4 negative documents pass screening and it is not on the exclusion list. The list is kept in `configs/selection.yaml` with the source of each ID. It has 48 IDs, which leaves 775 eligible questions.
-5. Sort eligible IDs as integers and shuffle once with seed 42. The first 10 are the sample; the rest, in order, are the reserve. Within each question, shuffle the sorted gold and negative IDs with seeds derived from 42 and the question ID. Take the first gold and the first 4 negatives; the rest are the replacement order.
+5. Sort eligible IDs as integers and shuffle once with seed 42. The first 10 are the sample; the rest, in order, are the reserve. Within each question, shuffle the sorted gold IDs with a seed derived from 42 and the question ID, and take the first.
+   - **Distractors:** search the full corpus with the question text, using the spec 01 retriever (Qwen3-Embedding-8B). From the top 100, drop the question's gold and evidence documents and any document that fails screening. Take the 4 highest-ranked; the rest, in rank order, are the replacement order. The results are saved in `results/selection/search.json`, so rebuilding needs no API call.
+   - *Changed 2026-12-15, before any document was labeled and before any model selection: distractors were first drawn at random from `negative_docs`. Most of the 40 were off-topic, and 30 were outside the top 1,000 BM25 results for their question, so they could not test near-misses. The 10 questions and their gold documents did not change.*
 6. The manifest records question and document IDs, text hashes, dataset and corpus revisions, seeds, and both orders. `sampling_log.csv` records every exclusion and replacement with its reason. No model output is used at any point.
 
 ### Check A: document roles
 
-7. One local Markdown sheet per question: question, answer, and for each of the 5 documents its ID, annotation, URL, link to the full text, any content flags, and a drafted reason why it is useful or misleading. Claude drafts the reasons in a Claude Code session at no API cost, marked as drafts. Negatives that contain the answer string are flagged.
+7. One local Markdown sheet per question: question, answer, and for each of the 5 documents its ID, annotation, search rank, URL, link to the full text, any content flags, and a drafted reason why it is useful or misleading. Claude drafts the reasons in a Claude Code session at no API cost, marked as drafts. Distractors that contain the answer string are flagged.
 8. The author gives each document one label: `confirmed useful`, `plausible near-miss`, `clearly irrelevant`, or `ambiguous`. The author's label is a separate field that starts empty, and only this label is used later. Clearly irrelevant documents stay in the sample under that label.
-9. Replace a document only if it is unreadable, corrupted, only boilerplate, or a duplicate, or if its annotation is wrong (a gold with no useful evidence, or a negative that establishes the answer). Take the next one in the replacement order. If a question runs out of candidates, log it and use the next reserve question. Being a weak distractor is never a reason to replace.
+9. Replace a document only if it is unreadable, corrupted, only boilerplate, or a duplicate, or if its annotation is wrong (a gold with no useful evidence, or a distractor that establishes the answer). Take the next one in the replacement order. If a question runs out of candidates, log it and use the next reserve question. Being a weak distractor is never a reason to replace.
 
 ### Previews
 
@@ -86,6 +88,8 @@ Work stops at every check until the author replies. Each command refuses to star
 
 ## Limits
 
+- **Distractors are not confirmed wrong.** They are only not annotated as evidence, so some may be useful. Check A decides.
+- **Distractors are chosen by similarity to the question and gold documents are not.** Distractors may therefore look more like the question than gold does. The search rank of each gold document is recorded to show this.
 - **Order effects cannot be separated from sampling variability.** With one call per order and uncontrolled inference randomness, choices could differ even on identical input. "Variable across orders" describes the result and does not name a cause. Testing for an order effect would need repeated calls on each fixed order, which is outside this pilot.
 - Gold documents are more often Wikipedia pages and PDFs than negatives are. With 10 questions, a source preference and a usefulness preference may be impossible to separate.
 - Previews here differ from what the spec 02 agents saw (512 raw tokens, no URL), so results do not transfer directly to those runs.
@@ -105,6 +109,7 @@ Work stops at every check until the author replies. Each command refuses to star
 1. Minimum length is 100 words, as a screening rule rather than a test of quality. (2026-12-15)
 2. Questions from the earlier Question's Gambit experiments are excluded too, including the 20-question list rebuilt from its scripts. (2026-12-15)
 3. A sixth module, `src/selection.py`, is approved for this pilot. (2026-12-15)
+4. Distractors come from real search results instead of random `negative_docs`. The query embeddings cost under $0.01. (2026-12-15)
 
 ## Open questions
 
