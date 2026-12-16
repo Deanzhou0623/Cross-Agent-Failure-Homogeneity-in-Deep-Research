@@ -34,9 +34,11 @@ From the [dataset card](https://huggingface.co/datasets/Tevatron/browsecomp-plus
 - 3 questions have fewer than 4 negatives.
 - 3 questions list one document as both negative and evidence; for 1 of them it is also gold.
 - There are no duplicate IDs within a list and no exact duplicate texts in the corpus.
-- No document is empty, but 3,415 have fewer than 50 words after the header is removed.
+- No document is empty, but 5,763 have fewer than 100 words after the header is removed.
 
-**Eligible pool: 809 questions**, after the 17 exclusions below, with at least 1 gold and 4 negative documents of 50 or more words.
+**Eligible pool: 792 questions so far**, with at least 1 gold and 4 negative documents of 100 or more words. Without exclusions it is 822; the 30 known exclusions below remove 30. The 18 IDs still missing will lower it further.
+
+Length does not prove that a document is usable. A trial of simple content checks (few letters, garbled characters, repeated lines, error or access pages) flagged 58 of 2,320 gold documents and 933 of 58,876 negatives that pass the length rule. These are prompts for review, not confirmed faults.
 
 ## Risks for this pilot
 
@@ -56,15 +58,22 @@ From the [dataset card](https://huggingface.co/datasets/Tevatron/browsecomp-plus
 
 ## Questions already seen
 
-17 questions are excluded:
+**30 known so far; the list is not complete.** All of them are excluded.
 
-| Reason | IDs |
+| Source | IDs |
 | --- | --- |
-| Study tasks | 176, 286, 366, 417, 495, 580, 833, 915, 1111, 1233 |
-| Rejected in screening | 941, 1236 |
-| Smoke test | 60, 90, 1128 |
-| Debug and sample query | 637, 840 |
+| This repo: study tasks | 176, 286, 366, 417, 495, 580, 833, 915, 1111, 1233 |
+| This repo: rejected in screening | 941, 1236 |
+| This repo: smoke test | 60, 90, 1128 |
+| This repo: debug and sample query | 637, 840 |
+| Earlier project (Question's Gambit): five-question trace comparison | 244, 770, 781, 788, 792 |
+| Earlier project: second five-question batch | 126, 279, 685, 865, 1043 |
+| Earlier project: picked with the first batch, then not used | 793 |
+| Earlier project: 20-question experiment | 22, 484, **18 more not recovered** |
 
-The 100 questions of the spec 01 retrieval check stay eligible: they were only run in bulk to compute recall.
+**The 20-question list is missing.** The earlier repo commits the scripts but not the sampled IDs (`subset.json`, `q20.tsv`), and no local copy was found. ID 484 is named in that project's write-up, and 22 appears in local session history. The draw was deterministic (seed 42 on a subset built from local BM25 results), so it can be rebuilt. **The sample must not be drawn until these 18 IDs are known.**
 
-**Uncertain:** `benchmark show` keeps no log, so any other question opened by hand is not on this list.
+**Other limits:**
+
+- Questions opened by hand were not always recorded, so some may be missing from this list. The author confirmed this on 2026-12-15.
+- The 100 questions of the spec 01 retrieval check stay eligible: they were only run in bulk to compute recall.

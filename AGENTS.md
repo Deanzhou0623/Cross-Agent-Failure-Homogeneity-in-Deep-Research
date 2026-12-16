@@ -4,7 +4,7 @@ How to work in this repository. It is a small research pilot: keep the code comp
 
 ## Workflow
 
-Work through the specs in order: `01-setup` → `02-agents` → `03-experiments` → `04-analysis` → `05-document-selection`. For each spec:
+Work through the specs in order: `01-setup` → `02-agents` → `03-experiments` → `04-analysis`. For each spec:
 
 1. Read it and propose a short plan.
 2. Implement it, with tests.
