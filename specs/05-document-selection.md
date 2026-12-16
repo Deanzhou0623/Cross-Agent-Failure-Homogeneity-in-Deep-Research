@@ -60,12 +60,15 @@ Work stops at every check until the author replies. Each command refuses to star
 18. System prompt, exactly: *"You are researching the question below. Based only on these document previews, select the ONE document you would open next to help answer it. Return its candidate ID."* The user message holds the question and the 5 previews.
 19. `--dry-run` shows the call count, estimated cost, output paths, and validation checks. The run has a $0.50 cap and stops if the served model is not the requested one.
 20. Log every call: exact input, model ID and settings, order, the candidate-to-document mapping, raw response, parsed choice, errors, usage, and cost. Each attempt is a new record; nothing is overwritten. API errors are rerun. A reply without exactly one valid candidate ID is kept as a parse failure and not rerun.
-21. The order seed is not an inference seed: the current wrappers send none. Because order changes between calls, the three calls are not repetitions of one input.
+21. The order seed is not an inference seed: the current wrappers send none, so sampling randomness is uncontrolled. Each order gets one call, so the three calls are not repetitions of one input.
 
 ### Analyze
 
-22. One row per question: the document chosen in each order, stability, its reviewed role, its preview features, and uncertainties. **Stable** means the same document in all 3 orders; anything else is **order-sensitive**.
-23. Report separately: stable useful, stable near-miss, stable clearly irrelevant, stable ambiguous, and order-sensitive. Show picks by position, and the chance baselines for random choice: gold 20%, stable 4%.
+22. One row per question: the document chosen in each order, the selection pattern, its reviewed role, its preview features, and uncertainties. Each question has exactly one pattern:
+   - **Stable:** all 3 calls gave a valid choice, and all chose the same document.
+   - **Variable across orders:** all 3 calls gave a valid choice, and they were not all the same.
+   - **Incomplete / parse failure:** at least one call has no valid choice, whatever the others chose. Show the valid choices and the reason for each missing one.
+23. Report separately: stable useful, stable near-miss, stable clearly irrelevant, stable ambiguous, variable across orders, and incomplete. Incomplete questions count as neither stable nor variable, and every rate states how many questions it covers. Show picks by position, and the chance baselines for random choice: gold 20%, stable 4%.
 24. If the gold preview shows no sign of its usefulness, not choosing it is not counted as a bad decision.
 25. Features are candidate explanations, not proven mechanisms. The model's own reasoning text is not causal evidence. Ten questions support no claim about question types or benchmark performance.
 
@@ -83,6 +86,7 @@ Work stops at every check until the author replies. Each command refuses to star
 
 ## Limits
 
+- **Order effects cannot be separated from sampling variability.** With one call per order and uncontrolled inference randomness, choices could differ even on identical input. "Variable across orders" describes the result and does not name a cause. Testing for an order effect would need repeated calls on each fixed order, which is outside this pilot.
 - Gold documents are more often Wikipedia pages and PDFs than negatives are. With 10 questions, a source preference and a usefulness preference may be impossible to separate.
 - Previews here differ from what the spec 02 agents saw (512 raw tokens, no URL), so results do not transfer directly to those runs.
 
@@ -92,7 +96,7 @@ Work stops at every check until the author replies. Each command refuses to star
 
 - [ ] Rebuilding the sample gives an identical manifest, and every replacement is logged.
 - [ ] Checks A, B, and C each have the author's recorded answers.
-- [ ] Offline tests cover eligibility, exclusions, content flags, replacement order, label-blind previews, position balance, parsing, and the approval gates.
+- [ ] Offline tests cover eligibility, exclusions, content flags, replacement order, label-blind previews, position balance, parsing, the three selection patterns (including two matching choices plus one parse failure), and the approval gates.
 - [ ] All 30 planned calls have a parsed choice or a logged parse failure, within the cap.
 - [ ] The results table, case analysis, and intervention proposal are written.
 
