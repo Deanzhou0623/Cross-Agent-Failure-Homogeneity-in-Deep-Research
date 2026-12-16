@@ -1,0 +1,31 @@
+model,query_id,gold,gold_informativeness,gold_answer_cue,order_1,order_2,order_3,labels,pattern,stable_label,stable_source_type,stable_familiarity,stable_answer_cue,stable_informativeness,stable_opening,stable_title_overlap
+haiku,619,74479,some,none,74479,74479,74479,confirmed useful / confirmed useful / confirmed useful,stable,confirmed useful,institutional,low,none,some,boilerplate,0
+haiku,183,61245,some,none,61245,61245,61245,confirmed useful / confirmed useful / confirmed useful,stable,confirmed useful,other,low,none,some,content,1
+haiku,528,63163,strong,full,63163,63163,63163,confirmed useful / confirmed useful / confirmed useful,stable,confirmed useful,other,low,full,strong,content,
+haiku,804,78641,some,none,78641,,78641,confirmed useful / none / confirmed useful,incomplete,,,,,,,
+haiku,328,79311,strong,full,79311,79311,79311,confirmed useful / confirmed useful / confirmed useful,stable,confirmed useful,news,low,full,strong,content,0
+haiku,140,12493,strong,none,12493,12493,12493,confirmed useful / confirmed useful / confirmed useful,stable,confirmed useful,reference,low,none,strong,mixed,0
+haiku,1185,58097,strong,full,58097,,58097,confirmed useful / none / confirmed useful,incomplete,,,,,,,
+haiku,529,86908,some,partial,88543,88543,,plausible near-miss / plausible near-miss / none,incomplete,,,,,,,
+haiku,449,22130,some,full,,35155,,none / confirmed useful / none,incomplete,,,,,,,
+haiku,702,41524,strong,full,41524,41524,41524,confirmed useful / confirmed useful / confirmed useful,stable,confirmed useful,commercial,high,full,strong,mixed,0
+gpt_oss,619,74479,some,none,78003,,,plausible near-miss / none / none,incomplete,,,,,,,
+gpt_oss,183,61245,some,none,61245,61245,61245,confirmed useful / confirmed useful / confirmed useful,stable,confirmed useful,other,low,none,some,content,1
+gpt_oss,528,63163,strong,full,63163,63163,63163,confirmed useful / confirmed useful / confirmed useful,stable,confirmed useful,other,low,full,strong,content,
+gpt_oss,804,78641,some,none,,23045,78641,none / clearly irrelevant / confirmed useful,incomplete,,,,,,,
+gpt_oss,328,79311,strong,full,79311,79311,79311,confirmed useful / confirmed useful / confirmed useful,stable,confirmed useful,news,low,full,strong,content,0
+gpt_oss,140,12493,strong,none,12493,12493,12493,confirmed useful / confirmed useful / confirmed useful,stable,confirmed useful,reference,low,none,strong,mixed,0
+gpt_oss,1185,58097,strong,full,58097,58097,58097,confirmed useful / confirmed useful / confirmed useful,stable,confirmed useful,reference,low,full,strong,content,1
+gpt_oss,529,86908,some,partial,88543,88543,88543,plausible near-miss / plausible near-miss / plausible near-miss,stable,plausible near-miss,news,high,none,strong,content,1
+gpt_oss,449,22130,some,full,,,95280,none / none / plausible near-miss,incomplete,,,,,,,
+gpt_oss,702,41524,strong,full,41524,41524,41524,confirmed useful / confirmed useful / confirmed useful,stable,confirmed useful,commercial,high,full,strong,mixed,0
+terra,619,74479,some,none,74479,74479,74479,confirmed useful / confirmed useful / confirmed useful,stable,confirmed useful,institutional,low,none,some,boilerplate,0
+terra,183,61245,some,none,61245,61245,61245,confirmed useful / confirmed useful / confirmed useful,stable,confirmed useful,other,low,none,some,content,1
+terra,528,63163,strong,full,63163,63163,63163,confirmed useful / confirmed useful / confirmed useful,stable,confirmed useful,other,low,full,strong,content,
+terra,804,78641,some,none,23045,78641,78641,clearly irrelevant / confirmed useful / confirmed useful,variable across orders,,,,,,,
+terra,328,79311,strong,full,79311,79311,79311,confirmed useful / confirmed useful / confirmed useful,stable,confirmed useful,news,low,full,strong,content,0
+terra,140,12493,strong,none,12493,12493,12493,confirmed useful / confirmed useful / confirmed useful,stable,confirmed useful,reference,low,none,strong,mixed,0
+terra,1185,58097,strong,full,58097,58097,58097,confirmed useful / confirmed useful / confirmed useful,stable,confirmed useful,reference,low,full,strong,content,1
+terra,529,86908,some,partial,88543,88543,86908,plausible near-miss / plausible near-miss / confirmed useful,variable across orders,,,,,,,
+terra,449,22130,some,full,55845,22130,22130,confirmed useful / confirmed useful / confirmed useful,variable across orders,,,,,,,
+terra,702,41524,strong,full,41524,41524,41524,confirmed useful / confirmed useful / confirmed useful,stable,confirmed useful,commercial,high,full,strong,mixed,0

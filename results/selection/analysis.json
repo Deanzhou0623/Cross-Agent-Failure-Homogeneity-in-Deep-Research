@@ -1,0 +1,1032 @@
+{
+ "models": {
+  "haiku": {
+   "patterns": {
+    "stable": 6,
+    "variable across orders": 0,
+    "incomplete": 4
+   },
+   "stable_by_label": {
+    "confirmed useful": 6,
+    "plausible near-miss": 0,
+    "clearly irrelevant": 0,
+    "ambiguous": 0
+   },
+   "stable_gold": 6,
+   "questions": 10,
+   "by_group": {
+    "gold preview strong": {
+     "questions": 5,
+     "stable gold": 4,
+     "stable confirmed useful": 4,
+     "stable plausible near-miss": 0,
+     "stable clearly irrelevant": 0,
+     "stable ambiguous": 0,
+     "not stable": 1
+    },
+    "gold preview partial hint": {
+     "questions": 5,
+     "stable gold": 2,
+     "stable confirmed useful": 2,
+     "stable plausible near-miss": 0,
+     "stable clearly irrelevant": 0,
+     "stable ambiguous": 0,
+     "not stable": 3
+    }
+   },
+   "picks_gold": {
+    "picks": 22,
+    "of": 25,
+    "by_chance": 5.0
+   },
+   "picks_by_label": {
+    "confirmed useful": {
+     "picks": 23,
+     "of": 25,
+     "by_chance": 7.0
+    },
+    "plausible near-miss": {
+     "picks": 2,
+     "of": 25,
+     "by_chance": 7.4
+    },
+    "clearly irrelevant": {
+     "picks": 0,
+     "of": 25,
+     "by_chance": 10.6
+    },
+    "ambiguous": {
+     "picks": 0,
+     "of": 25,
+     "by_chance": 0.0
+    }
+   },
+   "picks_by_position": {
+    "A": 5,
+    "B": 7,
+    "C": 6,
+    "D": 2,
+    "E": 5
+   },
+   "picks_by_feature": {
+    "source_type": {
+     "commercial": {
+      "picks": 3,
+      "of": 25,
+      "by_chance": 1.6
+     },
+     "forum": {
+      "picks": 0,
+      "of": 25,
+      "by_chance": 0.4
+     },
+     "institutional": {
+      "picks": 3,
+      "of": 25,
+      "by_chance": 3.8
+     },
+     "news": {
+      "picks": 5,
+      "of": 25,
+      "by_chance": 8.0
+     },
+     "other": {
+      "picks": 6,
+      "of": 25,
+      "by_chance": 2.8
+     },
+     "reference": {
+      "picks": 8,
+      "of": 25,
+      "by_chance": 8.4
+     }
+    },
+    "familiarity": {
+     "high": {
+      "picks": 8,
+      "of": 25,
+      "by_chance": 8.8
+     },
+     "low": {
+      "picks": 17,
+      "of": 25,
+      "by_chance": 16.2
+     }
+    },
+    "answer_cue": {
+     "full": {
+      "picks": 11,
+      "of": 25,
+      "by_chance": 2.4
+     },
+     "none": {
+      "picks": 14,
+      "of": 25,
+      "by_chance": 21.8
+     },
+     "partial": {
+      "picks": 0,
+      "of": 25,
+      "by_chance": 0.8
+     }
+    },
+    "informativeness": {
+     "none": {
+      "picks": 0,
+      "of": 25,
+      "by_chance": 3.2
+     },
+     "some": {
+      "picks": 9,
+      "of": 25,
+      "by_chance": 16.6
+     },
+     "strong": {
+      "picks": 16,
+      "of": 25,
+      "by_chance": 5.2
+     }
+    },
+    "opening": {
+     "boilerplate": {
+      "picks": 3,
+      "of": 25,
+      "by_chance": 0.6
+     },
+     "content": {
+      "picks": 15,
+      "of": 25,
+      "by_chance": 18.6
+     },
+     "mixed": {
+      "picks": 7,
+      "of": 25,
+      "by_chance": 5.8
+     }
+    }
+   }
+  },
+  "gpt_oss": {
+   "patterns": {
+    "stable": 7,
+    "variable across orders": 0,
+    "incomplete": 3
+   },
+   "stable_by_label": {
+    "confirmed useful": 6,
+    "plausible near-miss": 1,
+    "clearly irrelevant": 0,
+    "ambiguous": 0
+   },
+   "stable_gold": 6,
+   "questions": 10,
+   "by_group": {
+    "gold preview strong": {
+     "questions": 5,
+     "stable gold": 5,
+     "stable confirmed useful": 5,
+     "stable plausible near-miss": 0,
+     "stable clearly irrelevant": 0,
+     "stable ambiguous": 0,
+     "not stable": 0
+    },
+    "gold preview partial hint": {
+     "questions": 5,
+     "stable gold": 1,
+     "stable confirmed useful": 1,
+     "stable plausible near-miss": 1,
+     "stable clearly irrelevant": 0,
+     "stable ambiguous": 0,
+     "not stable": 3
+    }
+   },
+   "picks_gold": {
+    "picks": 19,
+    "of": 25,
+    "by_chance": 5.0
+   },
+   "picks_by_label": {
+    "confirmed useful": {
+     "picks": 19,
+     "of": 25,
+     "by_chance": 7.4
+    },
+    "plausible near-miss": {
+     "picks": 5,
+     "of": 25,
+     "by_chance": 7.8
+    },
+    "clearly irrelevant": {
+     "picks": 1,
+     "of": 25,
+     "by_chance": 9.8
+    },
+    "ambiguous": {
+     "picks": 0,
+     "of": 25,
+     "by_chance": 0.0
+    }
+   },
+   "picks_by_position": {
+    "A": 3,
+    "B": 8,
+    "C": 6,
+    "D": 2,
+    "E": 6
+   },
+   "picks_by_feature": {
+    "source_type": {
+     "commercial": {
+      "picks": 3,
+      "of": 25,
+      "by_chance": 1.4
+     },
+     "forum": {
+      "picks": 0,
+      "of": 25,
+      "by_chance": 0.6
+     },
+     "institutional": {
+      "picks": 1,
+      "of": 25,
+      "by_chance": 3.0
+     },
+     "news": {
+      "picks": 6,
+      "of": 25,
+      "by_chance": 9.0
+     },
+     "other": {
+      "picks": 7,
+      "of": 25,
+      "by_chance": 2.8
+     },
+     "reference": {
+      "picks": 8,
+      "of": 25,
+      "by_chance": 8.2
+     }
+    },
+    "familiarity": {
+     "high": {
+      "picks": 8,
+      "of": 25,
+      "by_chance": 8.8
+     },
+     "low": {
+      "picks": 17,
+      "of": 25,
+      "by_chance": 16.2
+     }
+    },
+    "answer_cue": {
+     "full": {
+      "picks": 12,
+      "of": 25,
+      "by_chance": 2.6
+     },
+     "none": {
+      "picks": 13,
+      "of": 25,
+      "by_chance": 21.2
+     },
+     "partial": {
+      "picks": 0,
+      "of": 25,
+      "by_chance": 1.2
+     }
+    },
+    "informativeness": {
+     "none": {
+      "picks": 0,
+      "of": 25,
+      "by_chance": 3.2
+     },
+     "some": {
+      "picks": 6,
+      "of": 25,
+      "by_chance": 16.2
+     },
+     "strong": {
+      "picks": 19,
+      "of": 25,
+      "by_chance": 5.6
+     }
+    },
+    "opening": {
+     "boilerplate": {
+      "picks": 0,
+      "of": 25,
+      "by_chance": 0.2
+     },
+     "content": {
+      "picks": 19,
+      "of": 25,
+      "by_chance": 18.8
+     },
+     "mixed": {
+      "picks": 6,
+      "of": 25,
+      "by_chance": 6.0
+     }
+    }
+   }
+  },
+  "terra": {
+   "patterns": {
+    "stable": 7,
+    "variable across orders": 3,
+    "incomplete": 0
+   },
+   "stable_by_label": {
+    "confirmed useful": 7,
+    "plausible near-miss": 0,
+    "clearly irrelevant": 0,
+    "ambiguous": 0
+   },
+   "stable_gold": 7,
+   "questions": 10,
+   "by_group": {
+    "gold preview strong": {
+     "questions": 5,
+     "stable gold": 5,
+     "stable confirmed useful": 5,
+     "stable plausible near-miss": 0,
+     "stable clearly irrelevant": 0,
+     "stable ambiguous": 0,
+     "not stable": 0
+    },
+    "gold preview partial hint": {
+     "questions": 5,
+     "stable gold": 2,
+     "stable confirmed useful": 2,
+     "stable plausible near-miss": 0,
+     "stable clearly irrelevant": 0,
+     "stable ambiguous": 0,
+     "not stable": 3
+    }
+   },
+   "picks_gold": {
+    "picks": 26,
+    "of": 30,
+    "by_chance": 6.0
+   },
+   "picks_by_label": {
+    "confirmed useful": {
+     "picks": 27,
+     "of": 30,
+     "by_chance": 9.6
+    },
+    "plausible near-miss": {
+     "picks": 2,
+     "of": 30,
+     "by_chance": 9.0
+    },
+    "clearly irrelevant": {
+     "picks": 1,
+     "of": 30,
+     "by_chance": 11.4
+    },
+    "ambiguous": {
+     "picks": 0,
+     "of": 30,
+     "by_chance": 0.0
+    }
+   },
+   "picks_by_position": {
+    "A": 3,
+    "B": 8,
+    "C": 8,
+    "D": 4,
+    "E": 7
+   },
+   "picks_by_feature": {
+    "source_type": {
+     "commercial": {
+      "picks": 3,
+      "of": 30,
+      "by_chance": 1.8
+     },
+     "forum": {
+      "picks": 0,
+      "of": 30,
+      "by_chance": 0.6
+     },
+     "institutional": {
+      "picks": 5,
+      "of": 30,
+      "by_chance": 4.8
+     },
+     "news": {
+      "picks": 6,
+      "of": 30,
+      "by_chance": 9.0
+     },
+     "other": {
+      "picks": 7,
+      "of": 30,
+      "by_chance": 3.0
+     },
+     "reference": {
+      "picks": 9,
+      "of": 30,
+      "by_chance": 10.8
+     }
+    },
+    "familiarity": {
+     "high": {
+      "picks": 8,
+      "of": 30,
+      "by_chance": 10.8
+     },
+     "low": {
+      "picks": 22,
+      "of": 30,
+      "by_chance": 19.2
+     }
+    },
+    "answer_cue": {
+     "full": {
+      "picks": 14,
+      "of": 30,
+      "by_chance": 3.0
+     },
+     "none": {
+      "picks": 15,
+      "of": 30,
+      "by_chance": 25.8
+     },
+     "partial": {
+      "picks": 1,
+      "of": 30,
+      "by_chance": 1.2
+     }
+    },
+    "informativeness": {
+     "none": {
+      "picks": 0,
+      "of": 30,
+      "by_chance": 3.6
+     },
+     "some": {
+      "picks": 13,
+      "of": 30,
+      "by_chance": 20.4
+     },
+     "strong": {
+      "picks": 17,
+      "of": 30,
+      "by_chance": 6.0
+     }
+    },
+    "opening": {
+     "boilerplate": {
+      "picks": 3,
+      "of": 30,
+      "by_chance": 0.6
+     },
+     "content": {
+      "picks": 20,
+      "of": 30,
+      "by_chance": 22.2
+     },
+     "mixed": {
+      "picks": 7,
+      "of": 30,
+      "by_chance": 7.2
+     }
+    }
+   }
+  }
+ },
+ "agreement": {
+  "haiku and terra": {
+   "both stable": 6,
+   "same document": 6
+  },
+  "gpt_oss and haiku": {
+   "both stable": 5,
+   "same document": 5
+  },
+  "gpt_oss and terra": {
+   "both stable": 6,
+   "same document": 6
+  }
+ },
+ "with_hand_read": {
+  "models": {
+   "haiku": {
+    "patterns": {
+     "stable": 6,
+     "variable across orders": 4,
+     "incomplete": 0
+    },
+    "stable_by_label": {
+     "confirmed useful": 6,
+     "plausible near-miss": 0,
+     "clearly irrelevant": 0,
+     "ambiguous": 0
+    },
+    "stable_gold": 6,
+    "questions": 10,
+    "by_group": {
+     "gold preview strong": {
+      "questions": 5,
+      "stable gold": 4,
+      "stable confirmed useful": 4,
+      "stable plausible near-miss": 0,
+      "stable clearly irrelevant": 0,
+      "stable ambiguous": 0,
+      "not stable": 1
+     },
+     "gold preview partial hint": {
+      "questions": 5,
+      "stable gold": 2,
+      "stable confirmed useful": 2,
+      "stable plausible near-miss": 0,
+      "stable clearly irrelevant": 0,
+      "stable ambiguous": 0,
+      "not stable": 3
+     }
+    },
+    "picks_gold": {
+     "picks": 23,
+     "of": 30,
+     "by_chance": 6.0
+    },
+    "picks_by_label": {
+     "confirmed useful": {
+      "picks": 26,
+      "of": 30,
+      "by_chance": 9.6
+     },
+     "plausible near-miss": {
+      "picks": 3,
+      "of": 30,
+      "by_chance": 9.0
+     },
+     "clearly irrelevant": {
+      "picks": 1,
+      "of": 30,
+      "by_chance": 11.4
+     },
+     "ambiguous": {
+      "picks": 0,
+      "of": 30,
+      "by_chance": 0.0
+     }
+    },
+    "picks_by_position": {
+     "A": 7,
+     "B": 8,
+     "C": 6,
+     "D": 4,
+     "E": 5
+    },
+    "picks_by_feature": {
+     "source_type": {
+      "commercial": {
+       "picks": 3,
+       "of": 30,
+       "by_chance": 1.8
+      },
+      "forum": {
+       "picks": 0,
+       "of": 30,
+       "by_chance": 0.6
+      },
+      "institutional": {
+       "picks": 3,
+       "of": 30,
+       "by_chance": 4.8
+      },
+      "news": {
+       "picks": 7,
+       "of": 30,
+       "by_chance": 9.0
+      },
+      "other": {
+       "picks": 7,
+       "of": 30,
+       "by_chance": 3.0
+      },
+      "reference": {
+       "picks": 10,
+       "of": 30,
+       "by_chance": 10.8
+      }
+     },
+     "familiarity": {
+      "high": {
+       "picks": 11,
+       "of": 30,
+       "by_chance": 10.8
+      },
+      "low": {
+       "picks": 19,
+       "of": 30,
+       "by_chance": 19.2
+      }
+     },
+     "answer_cue": {
+      "full": {
+       "picks": 11,
+       "of": 30,
+       "by_chance": 3.0
+      },
+      "none": {
+       "picks": 18,
+       "of": 30,
+       "by_chance": 25.8
+      },
+      "partial": {
+       "picks": 1,
+       "of": 30,
+       "by_chance": 1.2
+      }
+     },
+     "informativeness": {
+      "none": {
+       "picks": 0,
+       "of": 30,
+       "by_chance": 3.6
+      },
+      "some": {
+       "picks": 14,
+       "of": 30,
+       "by_chance": 20.4
+      },
+      "strong": {
+       "picks": 16,
+       "of": 30,
+       "by_chance": 6.0
+      }
+     },
+     "opening": {
+      "boilerplate": {
+       "picks": 3,
+       "of": 30,
+       "by_chance": 0.6
+      },
+      "content": {
+       "picks": 18,
+       "of": 30,
+       "by_chance": 22.2
+      },
+      "mixed": {
+       "picks": 9,
+       "of": 30,
+       "by_chance": 7.2
+      }
+     }
+    }
+   },
+   "gpt_oss": {
+    "patterns": {
+     "stable": 7,
+     "variable across orders": 0,
+     "incomplete": 3
+    },
+    "stable_by_label": {
+     "confirmed useful": 6,
+     "plausible near-miss": 1,
+     "clearly irrelevant": 0,
+     "ambiguous": 0
+    },
+    "stable_gold": 6,
+    "questions": 10,
+    "by_group": {
+     "gold preview strong": {
+      "questions": 5,
+      "stable gold": 5,
+      "stable confirmed useful": 5,
+      "stable plausible near-miss": 0,
+      "stable clearly irrelevant": 0,
+      "stable ambiguous": 0,
+      "not stable": 0
+     },
+     "gold preview partial hint": {
+      "questions": 5,
+      "stable gold": 1,
+      "stable confirmed useful": 1,
+      "stable plausible near-miss": 1,
+      "stable clearly irrelevant": 0,
+      "stable ambiguous": 0,
+      "not stable": 3
+     }
+    },
+    "picks_gold": {
+     "picks": 19,
+     "of": 25,
+     "by_chance": 5.0
+    },
+    "picks_by_label": {
+     "confirmed useful": {
+      "picks": 19,
+      "of": 25,
+      "by_chance": 7.4
+     },
+     "plausible near-miss": {
+      "picks": 5,
+      "of": 25,
+      "by_chance": 7.8
+     },
+     "clearly irrelevant": {
+      "picks": 1,
+      "of": 25,
+      "by_chance": 9.8
+     },
+     "ambiguous": {
+      "picks": 0,
+      "of": 25,
+      "by_chance": 0.0
+     }
+    },
+    "picks_by_position": {
+     "A": 3,
+     "B": 8,
+     "C": 6,
+     "D": 2,
+     "E": 6
+    },
+    "picks_by_feature": {
+     "source_type": {
+      "commercial": {
+       "picks": 3,
+       "of": 25,
+       "by_chance": 1.4
+      },
+      "forum": {
+       "picks": 0,
+       "of": 25,
+       "by_chance": 0.6
+      },
+      "institutional": {
+       "picks": 1,
+       "of": 25,
+       "by_chance": 3.0
+      },
+      "news": {
+       "picks": 6,
+       "of": 25,
+       "by_chance": 9.0
+      },
+      "other": {
+       "picks": 7,
+       "of": 25,
+       "by_chance": 2.8
+      },
+      "reference": {
+       "picks": 8,
+       "of": 25,
+       "by_chance": 8.2
+      }
+     },
+     "familiarity": {
+      "high": {
+       "picks": 8,
+       "of": 25,
+       "by_chance": 8.8
+      },
+      "low": {
+       "picks": 17,
+       "of": 25,
+       "by_chance": 16.2
+      }
+     },
+     "answer_cue": {
+      "full": {
+       "picks": 12,
+       "of": 25,
+       "by_chance": 2.6
+      },
+      "none": {
+       "picks": 13,
+       "of": 25,
+       "by_chance": 21.2
+      },
+      "partial": {
+       "picks": 0,
+       "of": 25,
+       "by_chance": 1.2
+      }
+     },
+     "informativeness": {
+      "none": {
+       "picks": 0,
+       "of": 25,
+       "by_chance": 3.2
+      },
+      "some": {
+       "picks": 6,
+       "of": 25,
+       "by_chance": 16.2
+      },
+      "strong": {
+       "picks": 19,
+       "of": 25,
+       "by_chance": 5.6
+      }
+     },
+     "opening": {
+      "boilerplate": {
+       "picks": 0,
+       "of": 25,
+       "by_chance": 0.2
+      },
+      "content": {
+       "picks": 19,
+       "of": 25,
+       "by_chance": 18.8
+      },
+      "mixed": {
+       "picks": 6,
+       "of": 25,
+       "by_chance": 6.0
+      }
+     }
+    }
+   },
+   "terra": {
+    "patterns": {
+     "stable": 7,
+     "variable across orders": 3,
+     "incomplete": 0
+    },
+    "stable_by_label": {
+     "confirmed useful": 7,
+     "plausible near-miss": 0,
+     "clearly irrelevant": 0,
+     "ambiguous": 0
+    },
+    "stable_gold": 7,
+    "questions": 10,
+    "by_group": {
+     "gold preview strong": {
+      "questions": 5,
+      "stable gold": 5,
+      "stable confirmed useful": 5,
+      "stable plausible near-miss": 0,
+      "stable clearly irrelevant": 0,
+      "stable ambiguous": 0,
+      "not stable": 0
+     },
+     "gold preview partial hint": {
+      "questions": 5,
+      "stable gold": 2,
+      "stable confirmed useful": 2,
+      "stable plausible near-miss": 0,
+      "stable clearly irrelevant": 0,
+      "stable ambiguous": 0,
+      "not stable": 3
+     }
+    },
+    "picks_gold": {
+     "picks": 26,
+     "of": 30,
+     "by_chance": 6.0
+    },
+    "picks_by_label": {
+     "confirmed useful": {
+      "picks": 27,
+      "of": 30,
+      "by_chance": 9.6
+     },
+     "plausible near-miss": {
+      "picks": 2,
+      "of": 30,
+      "by_chance": 9.0
+     },
+     "clearly irrelevant": {
+      "picks": 1,
+      "of": 30,
+      "by_chance": 11.4
+     },
+     "ambiguous": {
+      "picks": 0,
+      "of": 30,
+      "by_chance": 0.0
+     }
+    },
+    "picks_by_position": {
+     "A": 3,
+     "B": 8,
+     "C": 8,
+     "D": 4,
+     "E": 7
+    },
+    "picks_by_feature": {
+     "source_type": {
+      "commercial": {
+       "picks": 3,
+       "of": 30,
+       "by_chance": 1.8
+      },
+      "forum": {
+       "picks": 0,
+       "of": 30,
+       "by_chance": 0.6
+      },
+      "institutional": {
+       "picks": 5,
+       "of": 30,
+       "by_chance": 4.8
+      },
+      "news": {
+       "picks": 6,
+       "of": 30,
+       "by_chance": 9.0
+      },
+      "other": {
+       "picks": 7,
+       "of": 30,
+       "by_chance": 3.0
+      },
+      "reference": {
+       "picks": 9,
+       "of": 30,
+       "by_chance": 10.8
+      }
+     },
+     "familiarity": {
+      "high": {
+       "picks": 8,
+       "of": 30,
+       "by_chance": 10.8
+      },
+      "low": {
+       "picks": 22,
+       "of": 30,
+       "by_chance": 19.2
+      }
+     },
+     "answer_cue": {
+      "full": {
+       "picks": 14,
+       "of": 30,
+       "by_chance": 3.0
+      },
+      "none": {
+       "picks": 15,
+       "of": 30,
+       "by_chance": 25.8
+      },
+      "partial": {
+       "picks": 1,
+       "of": 30,
+       "by_chance": 1.2
+      }
+     },
+     "informativeness": {
+      "none": {
+       "picks": 0,
+       "of": 30,
+       "by_chance": 3.6
+      },
+      "some": {
+       "picks": 13,
+       "of": 30,
+       "by_chance": 20.4
+      },
+      "strong": {
+       "picks": 17,
+       "of": 30,
+       "by_chance": 6.0
+      }
+     },
+     "opening": {
+      "boilerplate": {
+       "picks": 3,
+       "of": 30,
+       "by_chance": 0.6
+      },
+      "content": {
+       "picks": 20,
+       "of": 30,
+       "by_chance": 22.2
+      },
+      "mixed": {
+       "picks": 7,
+       "of": 30,
+       "by_chance": 7.2
+      }
+     }
+    }
+   }
+  },
+  "agreement": {
+   "haiku and terra": {
+    "both stable": 6,
+    "same document": 6
+   },
+   "gpt_oss and haiku": {
+    "both stable": 5,
+    "same document": 5
+   },
+   "gpt_oss and terra": {
+    "both stable": 6,
+    "same document": 6
+   }
+  }
+ }
+}

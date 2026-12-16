@@ -410,3 +410,14 @@ def test_analysis_counts_patterns_labels_and_chance():
     assert m["picks_gold"] == {"picks": 5, "of": 8, "by_chance": 1.6}       # 8 valid picks at 1 in 5
     assert m["by_group"]["gold preview partial hint"]["stable plausible near-miss"] == 1
     assert out["agreement"] == {"m and n": {"both stable": 2, "same document": 2}}
+
+
+def test_hand_reading_only_fills_replies_the_rule_could_not_read():
+    def call(cid, choice, response):
+        return {"call_id": cid, "choice": choice, "chosen_docid": "9" if choice else None, "response": response, "candidates": {"A": "7", "B": "8"}}
+    calls = {"m": [call("1-1", None, "I'd open Candidate A, not Candidate B."), call("1-2", "B", "B"), call("1-3", None, "")]}
+    out = sel.with_hand_read(calls, [{"model": "m", "call_id": "1-1", "choice": "A"}])
+    assert out["m"][0]["chosen_docid"] == "7" and calls["m"][0]["choice"] is None      # the main result is untouched
+    for bad in ("1-2", "1-3", "9-9"):                                                   # already read, empty reply, no such call
+        with pytest.raises(SystemExit):
+            sel.with_hand_read(calls, [{"model": "m", "call_id": bad, "choice": "A"}])

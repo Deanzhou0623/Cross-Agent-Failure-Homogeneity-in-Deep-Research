@@ -812,6 +812,24 @@ def analyze(calls: dict[str, list[dict]], features: list[dict]) -> tuple[list[di
     return table, {"models": summary, "agreement": same}
 
 
+def with_hand_read(calls: dict[str, list[dict]], hand: list[dict]) -> dict[str, list[dict]]:
+    """Added after the run: the same calls, with a person's reading where the fixed parsing rule found no choice.
+
+    Reported beside the main result, never instead of it. A reply the rule could read cannot be changed.
+    """
+    read = {(h["model"], h["call_id"]): h["choice"] for h in hand}
+    out = {m: [dict(c) for c in found] for m, found in calls.items()}
+    for m, found in out.items():
+        for c in found:
+            if letter := read.pop((m, c["call_id"]), None):
+                if c["choice"] or not c["response"].strip():
+                    raise SystemExit(f"{m} {c['call_id']}: only a non-empty reply without a parsed choice can be read by hand")
+                c.update(choice=letter, chosen_docid=c["candidates"][letter])
+    if read:
+        raise SystemExit(f"hand-read rows without a call: {sorted(read)}")
+    return out
+
+
 # --------------------------------------------------------------------------- #
 # CLI
 # --------------------------------------------------------------------------- #
@@ -850,6 +868,9 @@ def main(argv: list[str] | None = None) -> None:
         calls = {k: [a for d in sorted((RUN / k).iterdir()) for a in read_attempts(d.name, RUN / k) if a["status"] == "ok"]
                  for k in bm.load_config("selection")["run"]["models"] if (RUN / k).exists()}
         table, summary = analyze(calls, features)
+        if (OUT / "hand_read.csv").exists():
+            with (OUT / "hand_read.csv").open(newline="") as f:
+                summary["with_hand_read"] = analyze(with_hand_read(calls, list(csv.DictReader(f))), features)[1]
         _write_csv(OUT / "selections.csv", table, list(table[0]))
         (OUT / "analysis.json").write_text(json.dumps(summary, indent=1) + "\n")
         print(json.dumps(summary, indent=1))
