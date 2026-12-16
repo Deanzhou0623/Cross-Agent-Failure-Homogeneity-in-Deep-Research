@@ -42,5 +42,8 @@ Three models took the test: Claude Haiku 5.5, gpt-oss-120b and gpt-6.1-terra. Th
 - Full design and limits: [specs/05-document-selection.md](../../specs/05-document-selection.md)
 - The 50 labels: [labels_a.csv](labels_a.csv)
 - What each preview looked like: [preview_features.csv](preview_features.csv)
+- What each model picked: [selections.csv](selections.csv)
+- Question-by-question analysis: [case_analysis.md](case_analysis.md)
+- Proposed next step, not run: [intervention_proposal.md](intervention_proposal.md)
 
-The choices and encrypted model logs will follow in the next pull request. Question and document text is not in this repository, because BrowseComp-Plus asks that it not be published in plain text.
+The model logs are in `results/selection_run/`, encrypted. Question and document text is not in this repository, because BrowseComp-Plus asks that it not be published in plain text.

@@ -85,7 +85,7 @@ Work stops at every check until the author replies. Each command refuses to star
 - One new module, `src/selection.py`, which makes six (approved 2026-12-15). The other five each belong to the agent study, and this experiment has no agent, retriever, or judge. It reuses `benchmark.py`, `models.py`, and the trace packing in `runner.py`.
 - **Committed:** IDs, hashes, reviewed labels, metrics, and encrypted call logs. **Local only:** review sheets, previews, and URLs, because they quote or reveal benchmark text.
 - Expected cost is a few cents: about 1,500 input tokens per call.
-- Two pull requests after this one: the implementation with the frozen inputs (Checks A and B), then the results (Check C).
+- One pull request after this one, with the implementation, frozen inputs, and results. It was planned as two; the author combined them on 2026-12-16, after Check C.
 
 ## Limits
 
