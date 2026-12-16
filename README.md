@@ -119,7 +119,8 @@ uv run python -m src.analyze                   # results/analysis/ (add --draft 
 │   ├── 01-setup.md        # tasks, models, retrieval
 │   ├── 02-agents.md       # three agents and trajectory logging
 │   ├── 03-experiments.md  # running the two phases with cost limits
-│   └── 04-analysis.md     # comparing failed trajectories
+│   ├── 04-analysis.md     # comparing failed trajectories
+│   └── 05-document-selection.md  # which document one model opens next
 ├── src/
 │   ├── benchmark.py       # data, retrieval, judge, task selection
 │   ├── models.py          # one wrapper per provider, plus a mock
