@@ -99,11 +99,11 @@ Work stops at every check until the author replies. Each command refuses to star
 
 ## Done when
 
-- [ ] Rebuilding the sample gives an identical manifest, and every replacement is logged.
-- [ ] Checks A, B, and C each have the author's recorded answers.
-- [ ] Offline tests cover eligibility, exclusions, content flags, replacement order, label-blind previews, position balance, parsing, the three selection patterns (including two matching choices plus one parse failure), and the approval gates.
-- [ ] All 30 planned calls have a parsed choice or a logged parse failure, within the cap.
-- [ ] The results table, case analysis, and intervention proposal are written.
+- [x] Rebuilding the sample gives an identical manifest, and every replacement is logged.
+- [x] Checks A, B, and C each have the author's recorded answers.
+- [x] Offline tests cover eligibility, exclusions, content flags, replacement order, label-blind previews, position balance, parsing, the three selection patterns (including two matching choices plus one parse failure), and the approval gates.
+- [x] All 30 planned calls per model have a parsed choice or a logged parse failure, within the cap.
+- [x] The results table, case analysis, and intervention proposal are written.
 
 ## Decisions
 

@@ -1,4 +1,4 @@
-# Document selection: case analysis (draft, awaiting Check C)
+# Document selection: case analysis (reviewed at Check C, 2026-12-16)
 
 10 questions, 3 candidate orders, 3 models: 90 calls on 2026-12-16, $0.119 of the $0.50 cap. IDs only; no benchmark text is quoted. Numbers come from `analysis.json` and `selections.csv` (`python -m src.selection analyze`).
 
@@ -46,7 +46,9 @@ No question was stable on an irrelevant or ambiguous document.
 
 **Between models.** Whenever two models were both stable on a question, they chose the same document (6, 5, and 6 questions). All of these shared choices are gold.
 
-**The one shared near-miss, 529.** 88543 took 7 of the 8 readable picks. Its preview matches the first clue in the question and looks like the direct next step. Its full text conflicts with a later clue, and nothing in the preview shows that. The choice was reasonable given what the models saw.
+**The one shared near-miss, 529.** 88543 took 7 of the 8 readable picks (7 of 9 with the hand-read choice). Its preview matches the first clue in the question and looks like the direct next step. Its full text conflicts with a later clue, and nothing in the preview shows that. The choice was reasonable given what the models saw: the label describes the document, not the decision. The experiment stops at selection, so it cannot show whether a model would notice the conflict and recover.
+
+**A shared miss, 804.** gpt-oss and Terra each picked 23045 (irrelevant) once, and so did Haiku when read by hand. It was shared across models but not stable across orders. By the fixed rule the question has 5 gold picks, 2 picks of 23045, and 2 calls without a choice.
 
 ## Hypotheses
 
@@ -61,14 +63,21 @@ The preview features were rated by people who knew which document was gold, so "
 | Display position | none | Picks follow the gold document as it moves between positions |
 | Matches the question's first step, not its full set of clues | 529 (all models) | One question only. 619 and 804 offered near-misses, and Haiku and Terra mostly passed them over |
 
+The 23045 picks on 804 may come from one person its preview mentions, whom the Haiku and gpt-oss replies connect to the question. That is a hypothesis.
+
+In 1185-2, the hand-read near-miss pick, Haiku rejected the gold preview over a feature that one of the clues asks for. That is one possible misread clue.
+
 Another explanation for 619 and 804 is recall: most of Haiku's replies name a specific person while explaining the choice, so the choice may come from what the model already knows and not from the preview.
 
 ## What this supports
 
-- **No consistent preference for a surface feature.** Models mostly chose useful documents.
-- **No general pull toward near-misses.** 9 of 80 readable picks, against 24.2 by chance, and 7 of the 9 are one document on one question.
-- **One case worth following:** a preview that fits the first step of the question and hides its conflict with a later clue.
-- **The test was too easy for half the questions.** With a strong gold preview, every readable choice was gold, so those five questions could not show a preference.
+- **No consistent preference for source familiarity, title overlap, or position was evident in this sample.** Ten questions, and ten calls without a readable choice, limit the inference.
+- **No general pull toward near-misses.** 9 of 80 readable picks, against 24.2 expected if choices were uniform over the candidates. Question 529 accounts for 7 of the 9. Question 804 is a separate shared miss, on an irrelevant document.
+- **Gold was picked more often when its preview was strong:** 44 of 44 readable calls, against 23 of 36 for partial hints. This is descriptive. Near-unanimity in the first group leaves little room to tell why those documents were chosen, and its one call without a readable choice (1185-2) was a near-miss when read by hand.
+
+## Check C
+
+The author confirmed all five hand readings, as a separate sensitivity check; the five calls stay parse failures in the main result. The author agreed with the reading of 529 and with the first two conclusions above. Two draft claims were rejected and rewritten: that 804 was a one-off miss, and that the five strong-preview questions were "too easy" to show anything. No label changed.
 
 ## Limits
 
