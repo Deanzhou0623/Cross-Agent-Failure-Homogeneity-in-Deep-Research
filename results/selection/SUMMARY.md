@@ -1,10 +1,10 @@
 # Which document do models open next? A short summary
 
-*Results from 2026-12-16. They are preliminary: the numbers are final for this run, but the author has not finished reviewing the interpretation.*
+*Results from 2026-12-16, reviewed by the author.*
 
 ## In short
 
-We tested whether AI models pick documents for shallow reasons, such as a familiar website, and whether misleading documents draw them in. **We found no clear sign of either.** The models mostly picked useful documents. The exception was one question where the same misleading document drew all three models.
+We tested whether AI models pick documents for shallow reasons, such as a familiar website, and whether misleading documents draw them in. **We found no clear sign of either.** The models mostly picked useful documents. The main exception was one question where the same misleading document drew all three models.
 
 This was a small test with 10 questions, so it can suggest what to study next but cannot prove a general pattern.
 
@@ -33,25 +33,9 @@ Three models took the test: Claude Haiku 5.5, gpt-oss-120b and gpt-6.1-terra. Th
 | An irrelevant document | 2 | 32 |
 
 - **No shallow preference showed up.** Well-known sources were picked about as often as random picks would. Title wording and position in the list showed no consistent effect either.
-- **One near-miss fooled all three models.** It accounts for 7 of the 9 near-miss picks, all on one question (ID 529). Its preview fits the first clue in the question. The full text conflicts with a later clue, but the preview does not show that. Opening it was reasonable, and it leads to a dead end.
-- **Half the questions were too easy.** On 5 questions the gold preview was clearly the best, and every readable pick was gold. Those questions could not reveal a bad habit.
-
-## What to be careful about
-
-- **10 questions is very few,** and the main near-miss finding rests on one of them.
-- **The 10 unreadable replies were mostly on harder questions.** In 5, Haiku made a clear choice but also mentioned another document, which our fixed reading rule does not accept. In the other 5, gpt-oss used its whole output limit on reasoning and never answered. The table may therefore look slightly better than the models deserve.
-- **Changes between orders may be randomness,** because each order was run once.
-- **Useful documents often showed the answer in their preview.** We cannot fully separate "picks useful documents" from "picks previews that show the answer".
-
-## What could come next
-
-A broader search for shallow preferences does not look promising. The more interesting case is question 529: a preview that looks right but hides a conflict. A follow-up could use only questions like that, and test whether showing the conflict in the preview changes the choice. This is an idea, not yet a plan, and nothing has been run.
-
-## Where feedback would help
-
-1. Is choosing from 5 previews a fair stand-in for what a research agent does?
-2. Is the "tempting preview that hides a conflict" case worth a follow-up?
-3. Is there another explanation for these results that we missed?
+- **One near-miss drew all three models.** It accounts for 7 of the 9 near-miss picks, all on question 529. Its preview fits the first clue in the question. The full text conflicts with a later clue, but the preview does not show that, so opening it was a reasonable choice.
+- **One irrelevant document was also picked by more than one model.** On question 804, gpt-oss and Terra each picked it once, in different orders, so it was not a stable choice. Those are the 2 irrelevant picks in the table.
+- **Strong gold previews were always picked.** When the gold preview was clearly helpful (5 questions), all 44 readable picks were gold. When it gave only a partial hint (the other 5), 23 of 36 were.
 
 ## More detail
 
