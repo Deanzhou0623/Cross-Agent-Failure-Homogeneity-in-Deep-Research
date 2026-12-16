@@ -1,0 +1,17 @@
+# Document-selection pilot (spec 05)
+seed: 42
+n_questions: 10
+n_negatives: 4
+min_words: 100              # per document, after the header is removed; a screening rule, not a quality test
+
+# Questions seen before this pilot. IDs only, with the source of each group.
+exclude:
+  study tasks (configs/tasks.yaml): [176, 286, 366, 417, 495, 580, 833, 915, 1111, 1233]
+  rejected in screening (configs/task_screening.yaml): [941, 1236]
+  smoke test: [60, 90, 1128]
+  debug and sample query: [637, 840]
+  "Question's Gambit: five-question trace comparison": [244, 770, 781, 788, 792]
+  "Question's Gambit: second five-question batch": [126, 279, 685, 865, 1043]
+  "Question's Gambit: picked, then not used": [793]
+  "Question's Gambit: 20-question experiment (list rebuilt from its scripts)":
+    [22, 25, 67, 107, 113, 119, 191, 192, 233, 239, 411, 443, 468, 484, 486, 512, 535, 560, 571, 618]

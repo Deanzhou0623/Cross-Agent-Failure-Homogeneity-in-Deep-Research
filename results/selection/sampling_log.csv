@@ -1,0 +1,107 @@
+level,query_id,docid,action,reason
+question,22,,excluded,already seen: Question's Gambit: 20-question experiment (list rebuilt from its scripts)
+question,25,,excluded,already seen: Question's Gambit: 20-question experiment (list rebuilt from its scripts)
+question,60,,excluded,already seen: smoke test
+question,67,,excluded,already seen: Question's Gambit: 20-question experiment (list rebuilt from its scripts)
+question,85,,excluded,only 0 gold and 149 negative documents pass screening
+question,90,,excluded,already seen: smoke test
+question,107,,excluded,already seen: Question's Gambit: 20-question experiment (list rebuilt from its scripts)
+question,113,,excluded,already seen: Question's Gambit: 20-question experiment (list rebuilt from its scripts)
+question,119,,excluded,already seen: Question's Gambit: 20-question experiment (list rebuilt from its scripts)
+question,126,,excluded,already seen: Question's Gambit: second five-question batch
+question,176,,excluded,already seen: study tasks (configs/tasks.yaml)
+question,191,,excluded,already seen: Question's Gambit: 20-question experiment (list rebuilt from its scripts)
+question,192,,excluded,already seen: Question's Gambit: 20-question experiment (list rebuilt from its scripts)
+question,233,,excluded,already seen: Question's Gambit: 20-question experiment (list rebuilt from its scripts)
+question,239,,excluded,already seen: Question's Gambit: 20-question experiment (list rebuilt from its scripts)
+question,244,,excluded,already seen: Question's Gambit: five-question trace comparison
+question,279,,excluded,already seen: Question's Gambit: second five-question batch
+question,286,,excluded,already seen: study tasks (configs/tasks.yaml)
+question,366,,excluded,already seen: study tasks (configs/tasks.yaml)
+question,411,,excluded,already seen: Question's Gambit: 20-question experiment (list rebuilt from its scripts)
+question,417,,excluded,already seen: study tasks (configs/tasks.yaml)
+question,443,,excluded,already seen: Question's Gambit: 20-question experiment (list rebuilt from its scripts)
+question,468,,excluded,already seen: Question's Gambit: 20-question experiment (list rebuilt from its scripts)
+question,484,,excluded,already seen: Question's Gambit: 20-question experiment (list rebuilt from its scripts)
+question,486,,excluded,already seen: Question's Gambit: 20-question experiment (list rebuilt from its scripts)
+question,495,,excluded,already seen: study tasks (configs/tasks.yaml)
+question,512,,excluded,already seen: Question's Gambit: 20-question experiment (list rebuilt from its scripts)
+question,535,,excluded,already seen: Question's Gambit: 20-question experiment (list rebuilt from its scripts)
+question,560,,excluded,already seen: Question's Gambit: 20-question experiment (list rebuilt from its scripts)
+question,571,,excluded,already seen: Question's Gambit: 20-question experiment (list rebuilt from its scripts)
+question,580,,excluded,already seen: study tasks (configs/tasks.yaml)
+question,583,,excluded,only 0 gold and 50 negative documents pass screening
+question,618,,excluded,already seen: Question's Gambit: 20-question experiment (list rebuilt from its scripts)
+question,631,,excluded,only 1 gold and 1 negative documents pass screening
+question,637,,excluded,already seen: debug and sample query
+question,685,,excluded,already seen: Question's Gambit: second five-question batch
+question,688,,excluded,only 0 gold and 70 negative documents pass screening
+question,770,,excluded,already seen: Question's Gambit: five-question trace comparison
+question,781,,excluded,already seen: Question's Gambit: five-question trace comparison
+question,788,,excluded,already seen: Question's Gambit: five-question trace comparison
+question,792,,excluded,already seen: Question's Gambit: five-question trace comparison
+question,793,,excluded,"already seen: Question's Gambit: picked, then not used"
+question,833,,excluded,already seen: study tasks (configs/tasks.yaml)
+question,836,,excluded,only 0 gold and 76 negative documents pass screening
+question,840,,excluded,already seen: debug and sample query
+question,865,,excluded,already seen: Question's Gambit: second five-question batch
+question,915,,excluded,already seen: study tasks (configs/tasks.yaml)
+question,941,,excluded,already seen: rejected in screening (configs/task_screening.yaml)
+question,1033,,excluded,only 0 gold and 89 negative documents pass screening
+question,1043,,excluded,already seen: Question's Gambit: second five-question batch
+question,1111,,excluded,already seen: study tasks (configs/tasks.yaml)
+question,1128,,excluded,already seen: smoke test
+question,1138,,excluded,only 3 gold and 2 negative documents pass screening
+question,1233,,excluded,already seen: study tasks (configs/tasks.yaml)
+question,1236,,excluded,already seen: rejected in screening (configs/task_screening.yaml)
+question,619,,selected,sample
+document,183,52085,excluded,under 100 words
+document,183,78706,excluded,under 100 words
+question,183,,selected,sample
+question,528,,selected,sample
+document,804,74878,excluded,under 100 words
+document,804,89739,excluded,under 100 words
+question,804,,selected,sample
+document,328,11090,excluded,under 100 words
+document,328,26421,excluded,under 100 words
+document,328,61093,excluded,under 100 words
+document,328,70436,excluded,under 100 words
+document,328,77360,excluded,under 100 words
+document,328,84629,excluded,under 100 words
+question,328,,selected,sample
+document,140,2326,excluded,under 100 words
+document,140,2477,excluded,under 100 words
+document,140,18976,excluded,under 100 words
+document,140,19749,excluded,under 100 words
+document,140,20814,excluded,under 100 words
+document,140,42964,excluded,under 100 words
+document,140,64935,excluded,under 100 words
+document,140,70798,excluded,under 100 words
+document,140,81706,excluded,under 100 words
+document,140,95152,excluded,under 100 words
+question,140,,selected,sample
+document,1185,7592,excluded,under 100 words
+document,1185,24110,excluded,under 100 words
+document,1185,29849,excluded,under 100 words
+document,1185,35354,excluded,under 100 words
+document,1185,74948,excluded,under 100 words
+document,1185,87821,excluded,under 100 words
+question,1185,,selected,sample
+document,529,37638,excluded,under 100 words
+document,529,211,excluded,under 100 words
+document,529,19755,excluded,under 100 words
+document,529,29849,excluded,under 100 words
+question,529,,selected,sample
+document,449,2416,excluded,under 100 words
+document,449,18359,excluded,under 100 words
+document,449,29849,excluded,under 100 words
+document,449,34187,excluded,under 100 words
+document,449,35848,excluded,under 100 words
+document,449,51468,excluded,under 100 words
+document,449,57882,excluded,under 100 words
+document,449,65114,excluded,under 100 words
+document,449,76089,excluded,under 100 words
+question,449,,selected,sample
+document,702,10793,excluded,under 100 words
+document,702,65848,excluded,under 100 words
+question,702,,selected,sample
