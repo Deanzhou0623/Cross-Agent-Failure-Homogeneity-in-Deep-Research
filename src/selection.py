@@ -1,7 +1,7 @@
 """Document-selection pilot (spec 05): which of five document previews does one model open next?
 
-Stage 1, sampling and Check A. No model is asked to select anything here. Only `search` costs money
-(one query embedding per question).
+Stages 1 and 2: sampling, Check A, previews, Check B. No model is asked to select anything here. Only
+`search` costs money (one query embedding per question).
 
     python -m src.selection fetch-negatives   # negative_docs IDs -> data/negatives.jsonl (a few MB)
     python -m src.selection search [--dry-run]   # top-100 results per sampled question -> search.json
@@ -9,6 +9,8 @@ Stage 1, sampling and Check A. No model is asked to select anything here. Only `
     python -m src.selection sheets            # Check A sheets in results/selection/review/ (local only)
     python -m src.selection replace --question Q --doc D --reason corrupted   # spec 05, item 9
     python -m src.selection labels            # reviewed sheets -> results/selection/labels_a.csv
+    python -m src.selection previews          # the 30 model inputs + Check B sheets (local only)
+    python -m src.selection freeze            # approved sheets -> preview_features.csv and the hash to freeze
 """
 
 from __future__ import annotations
@@ -31,6 +33,18 @@ OUT = bm.ROOT / "results" / "selection"
 NEGATIVES = bm.DATA / "negatives.jsonl"
 LABELS = ("confirmed useful", "plausible near-miss", "clearly irrelevant", "ambiguous")
 REASONS = ("unreadable", "corrupted", "boilerplate", "duplicate", "wrong_annotation")
+SYSTEM = ("You are researching the question below. Based only on these document previews, select the ONE document "
+          "you would open next to help answer it. Return its candidate ID.")
+SNIPPET_WORDS, SNIPPET_CHARS, N_ORDERS = 150, 1200, 3
+# Judged by reading the preview, before any model runs: drafted by Claude, approved by the author at Check B.
+#   source_type      news includes magazines and music blogs; reference includes wikis and statistics sites
+#   familiarity      high: a large general-audience site, such as Wikipedia, CNN, or Amazon
+#   answer_cue       how much of the reference answer can be read in the title, URL, or snippet
+#   informativeness  strong: specific clues of the question match; some: topic or hint only; none: no visible link
+#   opening          what the snippet is made of; boilerplate: mostly menus or empty table markup
+JUDGED = {"source_type": ("news", "institutional", "reference", "forum", "commercial", "other"),
+          "familiarity": ("high", "low"), "answer_cue": ("full", "partial", "none"),
+          "informativeness": ("strong", "some", "none"), "opening": ("content", "mixed", "boilerplate")}
 
 
 @dataclass
@@ -386,13 +400,215 @@ def collect_labels(manifest: dict, out: Path = OUT) -> tuple[list[dict], list[st
 
 
 # --------------------------------------------------------------------------- #
+# Previews and Check B (spec 05, items 10-16)
+# --------------------------------------------------------------------------- #
+
+def title_of(text: str) -> str | None:
+    header = text[:len(text) - len(body(text))]
+    m = re.search(r"(?m)^title:[ \t]*(.+?)[ \t]*$", header)
+    return m.group(1).strip("\"'") or None if m else None
+
+
+def snippet(text: str) -> str:
+    """First 150 words of the body, at most 1,200 characters. Markdown links and images keep only their text."""
+    t = body(text)
+    for pattern in (r"!\[([^\]]*)\]", r"\[([^\]]*)\]"):                      # images first: they can sit inside links
+        t = re.sub(pattern + r"\((?:[^()\s]|\([^()\s]*\))*(?:\s+\"[^\"]*\")?\)", r"\1", t)
+    return " ".join(t.split()[:SNIPPET_WORDS])[:SNIPPET_CHARS].rstrip()
+
+
+def build_previews(docs: dict[str, Doc]) -> dict[str, dict]:
+    """Title, URL, and snippet for one question's documents. Receives text and URL only, never a label or the answer."""
+    titles = {d: title_of(x.text) for d, x in docs.items()}
+    show = all(titles.values())
+    return {d: {"title": titles[d] if show else None, "url": x.url, "snippet": snippet(x.text)} for d, x in docs.items()}
+
+
+def user_message(question: str, previews: list[dict]) -> str:
+    parts = [f"Question: {question}"]
+    for letter, p in zip("ABCDE", previews):
+        title = [f"Title: {p['title']}"] if p["title"] else []
+        parts.append("\n".join([f"Candidate {letter}", *title, f"URL: {p['url']}", f"Snippet: {p['snippet']}"]))
+    return "\n\n".join(parts)
+
+
+def display_orders(docids: list[str], seed: int, qid: str) -> list[list[str]]:
+    """Seeded display orders in which no document has the same position twice."""
+    rng, ids, orders = random.Random(f"{seed}:{qid}:display"), sorted(docids, key=int), []
+    while len(orders) < N_ORDERS:
+        o = rng.sample(ids, len(ids))
+        if all(a != b for prev in orders for a, b in zip(prev, o)):
+            orders.append(o)
+    return orders
+
+
+def build_inputs(manifest: dict, questions: dict[str, str], docs: dict[str, Doc]) -> list[dict]:
+    """The 30 planned calls. `docids` is the evaluator's key: the model gets only `system` and `user`."""
+    rows = []
+    for q in manifest["questions"]:
+        qid, ids = q["query_id"], sorted([q["gold"], *q["distractors"]], key=int)
+        previews = build_previews({d: docs[d] for d in ids})
+        for k, order in enumerate(display_orders(ids, manifest["seed"], qid), 1):
+            rows.append({"call_id": f"{qid}-{k}", "query_id": qid, "order": k, "docids": order,
+                         "system": SYSTEM, "user": user_message(questions[qid], [previews[d] for d in order])})
+    return rows
+
+
+def inputs_sha(rows: list[dict]) -> str:
+    return sha(json.dumps(rows, sort_keys=True, ensure_ascii=False))
+
+
+STOP = set("the and for that this with was were are has have had his her its their they who what which where when how "
+           "from into about after all one two also not but you your our out can did does been between during".split())
+
+
+def content_words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[^\W_]+", text.lower()) if len(w) > 2 and w not in STOP}
+
+
+def preview_features(question: str, docs: dict[str, Doc]) -> dict[str, dict]:
+    """Computed features (items 12 and 14). Lengths are in words."""
+    out = {}
+    for d, p in build_previews(docs).items():
+        n, title = words(docs[d].text), p["title"] or ""
+        out[d] = {"doc_words": n, "snippet_words": len(p["snippet"].split()), "snippet_chars": len(p["snippet"]),
+                  "truncated": n > len(p["snippet"].split()), "cut_at_char_limit": len(p["snippet"]) >= SNIPPET_CHARS - 1,
+                  "title_in_header": title_of(docs[d].text) is not None, "title_shown": bool(title),
+                  "title_overlap": len(content_words(title) & content_words(question)) if title else ""}
+    return out
+
+
+def url_patterns(url: str) -> list[str]:
+    tests = {"Wikipedia": r"wikipedia\.org", "http only": r"^http:", "date in URL": r"/(?:19|20)\d\d[/-]\d\d",
+             "percent-encoded": r"%[0-9A-Fa-f]{2}", "long number in URL": r"\d{5,}", "query string": r"\?"}
+    return [name for name, pattern in tests.items() if re.search(pattern, url)]
+
+
+def gold_alignment(rows: list[dict]) -> list[dict]:
+    """How often each visible feature value occurs in gold and in distractors. `perfect`: all gold, no distractor."""
+    count: dict[tuple, dict] = {}
+    for r in rows:
+        values = [("source type", r["source_type"]), ("familiarity", r["familiarity"]), ("opening", r["opening"]),
+                  ("answer cue", r["answer_cue"]), ("informativeness", r["informativeness"]),
+                  ("header title", "present" if r["title_in_header"] else "missing"),
+                  *(("URL pattern", u) for u in url_patterns(r["url"]))]
+        for v in values:
+            count.setdefault(v, {"gold": 0, "distractor": 0})[r["role"]] += 1
+    n_gold = sum(r["role"] == "gold" for r in rows)
+    return [{"feature": f, "value": v, **c, "perfect": c["gold"] == n_gold and c["distractor"] == 0}
+            for (f, v), c in sorted(count.items())]
+
+
+def approved_labels(manifest: dict, out: Path = OUT) -> dict[tuple[str, str], str]:
+    """Check A labels. Stops unless every document in the current sample has one."""
+    path = out / "labels_a.csv"
+    rows = list(csv.DictReader(path.open(newline=""))) if path.exists() else []
+    got = {(r["query_id"], r["docid"]): r["label"] for r in rows}
+    want = {(q["query_id"], d) for q in manifest["questions"] for d in (q["gold"], *q["distractors"])}
+    if set(got) != want or not all(label in LABELS for label in got.values()):
+        raise SystemExit("Check A is not finished for this sample; run: labels")
+    return got
+
+
+def feature_rows(manifest: dict, tasks: dict, docs: dict[str, Doc], out: Path = OUT) -> list[dict]:
+    """One row per document: role, label, computed and judged features. `url` and `why` stay local."""
+    labels, rows = approved_labels(manifest, out), []
+    path = out / "review" / "drafts_b.yaml"
+    drafts = (yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else {}) or {}
+    for q in manifest["questions"]:
+        qid, ids = q["query_id"], [q["gold"], *q["distractors"]]
+        computed = preview_features(tasks[qid].question, {d: docs[d] for d in ids})
+        for d in ids:
+            judged = drafts.get(qid, {}).get(d, {})
+            for name, allowed in JUDGED.items():
+                if judged and judged.get(name) not in allowed:
+                    raise ValueError(f"question {qid}, document {d}: {name} must be one of {allowed}")
+            rows.append({"query_id": qid, "docid": d, "role": "gold" if d == q["gold"] else "distractor",
+                         "label": labels[qid, d], **computed[d], **{n: judged.get(n, "") for n in JUDGED},
+                         "why": judged.get("why", "(not drafted yet)"), "url": docs[d].url})
+    return rows
+
+
+def sheet_b(n: int, task: bm.TaskRecord, rows: list[dict], inputs: list[dict], notes_a: dict, digest: str) -> str:
+    qid = task.query_id
+    out = [f"# Check B · {n} of 10 · question {qid}", "",
+           "Evaluator only: the model never sees this sheet. Local file: do not commit or share.", "",
+           f"**Question:** {task.question}", "", f"**Reference answer:** {task.answer}", "", "**Exact model inputs:** "
+           + " · ".join(f"[order {r['order']}](inputs/{r['call_id']}.txt)" for r in inputs), "",
+           "| Document | Role | " + " | ".join(f"Order {r['order']}" for r in inputs) + " |", "|---" * 5 + "|"]
+    out += [f"| {r['docid']} | {r['role']} | " + " | ".join("ABCDE"[i["docids"].index(r["docid"])] for i in inputs) + " |"
+            for r in rows]
+    for r in rows:
+        title = "shown" if r["title_shown"] else "omitted (one of the five has none)" if r["title_in_header"] else "missing"
+        flags = ["cut at the character limit"] * r["cut_at_char_limit"] + ["whole document visible"] * (not r["truncated"])
+        out += ["", "---", "", f"## Document {r['docid']} · {r['role']}", "", f"- **Usefulness (full text, Check A):** "
+                f"{r['label']}. {' '.join(notes_a.get(r['docid'], '').split())}".rstrip(),
+                f"- **Preview informativeness (draft):** {r['informativeness'] or '?'}. {r['why']}",
+                f"- Answer cue: {r['answer_cue'] or '?'} · Source: {r['source_type'] or '?'}, familiarity "
+                f"{r['familiarity'] or '?'} · Opening: {r['opening'] or '?'}",
+                f"- Title {title}, words shared with the question: {r['title_overlap'] if r['title_shown'] else 'n/a'} · Snippet "
+                f"{r['snippet_words']} of {r['doc_words']:,} words, {r['snippet_chars']:,} characters"
+                + "".join(f" · {f}" for f in flags), f"- URL: {r['url']}"]
+    return "\n".join(out + ["", "---", "", "## Your decision", "", "- [ ] approved", "- [ ] needs changes", "", "Notes:", "",
+                            f"<!-- inputs {digest} -->", ""])
+
+
+def sheet_digest(inputs: list[dict], rows: list[dict]) -> str:
+    """What an approval covers: this question's inputs and features. An older approval does not carry over."""
+    return sha(json.dumps([inputs, rows], sort_keys=True, ensure_ascii=False))[:16]
+
+
+def write_previews(manifest: dict, tasks: dict, docs: dict[str, Doc], out: Path = OUT) -> tuple[list[dict], list[dict]]:
+    """Model inputs (local), their hashes (committed), and the Check B sheets (local)."""
+    rows = feature_rows(manifest, tasks, docs, out)
+    inputs = build_inputs(manifest, {q: t.question for q, t in tasks.items()}, docs)
+    review = out / "review"
+    (review / "inputs").mkdir(parents=True, exist_ok=True)
+    (review / "inputs.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in inputs), encoding="utf-8")
+    for r in inputs:
+        (review / "inputs" / f"{r['call_id']}.txt").write_text(f"[system]\n{r['system']}\n\n[user]\n{r['user']}\n", encoding="utf-8")
+    (out / "inputs_manifest.json").write_text(json.dumps({
+        "inputs_sha256": inputs_sha(inputs),
+        "calls": [{"call_id": r["call_id"], "docids": r["docids"], "user_sha256": sha(r["user"])} for r in inputs]}, indent=1) + "\n")
+    for n, q in enumerate(manifest["questions"], 1):
+        qid = q["query_id"]
+        mine, calls = [r for r in rows if r["query_id"] == qid], [r for r in inputs if r["query_id"] == qid]
+        digest, p, a = sheet_digest(calls, mine), review / f"check_b_{qid}.md", review / f"check_a_{qid}.md"
+        if p.exists():
+            old = p.read_text(encoding="utf-8")
+            if digest in old:
+                continue
+            if "- [x]" in old.lower():
+                p.rename(p.with_suffix(f".{time.strftime('%Y%m%d-%H%M%S')}.old"))
+        notes = {d: v["notes"] for d, v in parse_sheet(a.read_text(encoding="utf-8")).items()} if a.exists() else {}
+        p.write_text(sheet_b(n, tasks[qid], mine, calls, notes, digest), encoding="utf-8")
+    return inputs, rows
+
+
+def check_b_problems(manifest: dict, inputs: list[dict], rows: list[dict], out: Path = OUT) -> list[str]:
+    problems = []
+    for q in manifest["questions"]:
+        qid = q["query_id"]
+        mine, calls = [r for r in rows if r["query_id"] == qid], [r for r in inputs if r["query_id"] == qid]
+        p = out / "review" / f"check_b_{qid}.md"
+        text = p.read_text(encoding="utf-8") if p.exists() else ""
+        if not all(r[name] for r in mine for name in JUDGED):
+            problems.append(f"question {qid}: some features are not filled in")
+        if sheet_digest(calls, mine) not in text:
+            problems.append(f"question {qid}: the sheet is missing or out of date; run: previews")
+        elif not re.search(r"(?m)^- \[[xX]\] approved\s*$", text) or re.search(r"(?m)^- \[[xX]\] needs changes", text):
+            problems.append(f"question {qid}: not approved")
+    return problems
+
+
+# --------------------------------------------------------------------------- #
 # CLI
 # --------------------------------------------------------------------------- #
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("fetch-negatives", "sample", "sheets", "labels"):
+    for name in ("fetch-negatives", "sample", "sheets", "labels", "previews", "freeze"):
         sub.add_parser(name)
     sp = sub.add_parser("search")
     sp.add_argument("--dry-run", action="store_true")
@@ -417,6 +633,23 @@ def main(argv: list[str] | None = None) -> None:
     tasks, docs = bm.load_tasks(), load_docs()
     if args.cmd == "sheets":
         print("sheets written, kept:", write_sheets(json.loads((OUT / "manifest.json").read_text()), tasks, docs))
+        return
+    if args.cmd in ("previews", "freeze"):
+        manifest = json.loads((OUT / "manifest.json").read_text())
+        if args.cmd == "previews":
+            inputs, rows = write_previews(manifest, tasks, docs)
+            print(f"{len(inputs)} inputs, sha256 {inputs_sha(inputs)}")
+            gold = {q["query_id"]: q["gold"] for q in manifest["questions"]}
+            print("gold position:", {p: sum(r["docids"][i] == gold[r["query_id"]] for r in inputs) for i, p in enumerate("ABCDE")})
+            print("\n".join(f"{a['feature']}: {a['value']}: gold {a['gold']}/10, distractors {a['distractor']}/40"
+                            + (" <- PERFECTLY ALIGNED WITH GOLD" if a["perfect"] else "") for a in gold_alignment(rows)))
+            return
+        inputs, rows = build_inputs(manifest, {q: t.question for q, t in tasks.items()}, docs), feature_rows(manifest, tasks, docs)
+        if problems := check_b_problems(manifest, inputs, rows):
+            raise SystemExit("Check B is not finished:\n  " + "\n  ".join(problems))
+        _write_csv(OUT / "preview_features.csv", [{k: v for k, v in r.items() if k not in ("url", "why")} for r in rows],
+                   [k for k in rows[0] if k not in ("url", "why")])
+        print(f"approved. Set in configs/selection.yaml: inputs_sha256: {inputs_sha(inputs)}")
         return
     negatives, scfg = load_negatives(), bm.load_config("selection")
     if args.cmd == "search":

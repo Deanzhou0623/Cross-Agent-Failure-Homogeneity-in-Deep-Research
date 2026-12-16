@@ -10,6 +10,9 @@ search:
   depth: 100
   cost_cap_usd: 0.01        # query embeddings only
 
+# Check B approval: the hash printed by `python -m src.selection freeze`. Empty means not approved, so no run.
+inputs_sha256:
+
 # Questions seen before this pilot. IDs only, with the source of each group.
 exclude:
   study tasks (configs/tasks.yaml): [176, 286, 366, 417, 495, 580, 833, 915, 1111, 1233]

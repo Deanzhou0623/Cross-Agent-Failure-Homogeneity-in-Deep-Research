@@ -1,9 +1,11 @@
-"""Offline tests for spec 05, stage 1: sampling and Check A."""
+"""Offline tests for spec 05, stages 1 and 2: sampling, Check A, previews, and Check B."""
 
+import inspect
 import json
 import random
 
 import pytest
+import yaml
 
 from src import benchmark as bm
 from src import selection as sel
@@ -170,3 +172,91 @@ def test_committed_manifest_matches_a_rebuild():
                             sel.ranked_ids(sel.read_search()), sel.read_replacements())
     saved.pop("versions")
     assert m == saved
+
+
+def test_snippet_is_the_first_words_of_the_body():
+    text = "---\ntitle: T\n---\n[![logo](https://x/a_(1).png)](https://x) See [the  site](https://y.org/b \"tip\").\n\n[1] " + LONG * 3
+    out = sel.snippet(text)
+    assert out.startswith("logo See the site. [1] word0 word1") and "http" not in out and "title" not in out
+    assert len(out.split()) == sel.SNIPPET_WORDS
+    assert len(sel.snippet("\u5b57" * 5000)) == sel.SNIPPET_CHARS        # text without spaces
+    assert sel.title_of(text) == "T" and sel.title_of("title: not a header\n" + LONG) is None
+
+
+def test_titles_are_omitted_for_all_if_one_is_missing():
+    docs = {"1": sel.Doc(f"---\ntitle: One\n---\n{LONG}", "https://a"), "2": sel.Doc(LONG, "https://b")}
+    assert {p["title"] for p in sel.build_previews(docs).values()} == {None}
+    assert "Title:" not in sel.user_message("q?", list(sel.build_previews(docs).values()))
+    docs["2"].text = f"---\ntitle: Two\n---\n{LONG}"
+    assert [p["title"] for p in sel.build_previews(docs).values()] == ["One", "Two"]
+
+
+def test_model_inputs_hold_only_the_question_and_previews():
+    tasks, negatives, docs = world()
+    for d in docs:                                        # IDs and labels must not arrive through our own code
+        docs[d] = sel.Doc(f"---\ntitle: a title\n---\n{LONG} {LONG} unique{d}", "https://x.org/page")
+    m, _ = sel.build_sample(tasks, negatives, docs, CFG, ranked())
+    rows = sel.build_inputs(m, {q: t.question for q, t in tasks.items()}, docs)
+    assert len(rows) == 2 * sel.N_ORDERS
+    for r in rows:
+        preview = {"title": "a title", "url": "https://x.org/page", "snippet": sel.snippet(docs[r["docids"][0]].text)}
+        assert r["user"] == sel.user_message(tasks[r["query_id"]].question, [preview] * 5)
+        shown = (r["system"] + r["user"]).lower()
+        assert not any(w in shown for w in ("the answer", "gold", "distractor", "negative", "score", "rank", *r["docids"]))
+    assert list(inspect.signature(sel.build_previews).parameters) == ["docs"]        # it cannot receive a label
+
+
+def test_display_orders_are_seeded_and_never_repeat_a_position():
+    ids = ["10", "9", "30", "4", "5"]
+    orders = sel.display_orders(ids, 42, "7")
+    assert orders == sel.display_orders(sorted(ids), 42, "7")             # the given order, gold first, has no effect
+    assert len(orders) == sel.N_ORDERS and all(sorted(o) == sorted(ids) for o in orders)
+    assert all(len({o[i] for o in orders}) == sel.N_ORDERS for i in range(5))
+
+
+def test_gold_alignment_flags_a_perfect_confound():
+    base = {"familiarity": "low", "opening": "content", "answer_cue": "none", "informativeness": "some", "title_in_header": True}
+    rows = [{**base, "role": "gold", "source_type": "forum", "url": "http://a"}] * 2 + \
+           [{**base, "role": "distractor", "source_type": "news", "url": "https://b?x"}] * 8
+    perfect = {(a["feature"], a["value"]) for a in sel.gold_alignment(rows) if a["perfect"]}
+    assert perfect == {("source type", "forum"), ("URL pattern", "http only")}
+
+
+def test_previews_need_check_a_and_freezing_needs_check_b(tmp_path):
+    tasks, negatives, docs = world()
+    m = sel.write_sample(tasks, negatives, docs, CFG, ranked(), [], tmp_path)
+    with pytest.raises(SystemExit, match="Check A"):
+        sel.write_previews(m, tasks, docs, tmp_path)
+    pairs = [(q["query_id"], d) for q in m["questions"] for d in (q["gold"], *q["distractors"])]
+    sel._write_csv(tmp_path / "labels_a.csv", [{"query_id": q, "docid": d, "role": "", "label": "ambiguous"} for q, d in pairs],
+                   ["query_id", "docid", "role", "label"])
+    inputs, rows = sel.write_previews(m, tasks, docs, tmp_path)
+    assert any("not filled in" in p for p in sel.check_b_problems(m, inputs, rows, tmp_path))
+
+    judged = {"source_type": "news", "familiarity": "low", "answer_cue": "none", "informativeness": "some", "opening": "content",
+              "why": "w"}
+    drafts = {}
+    for q, d in pairs:
+        drafts.setdefault(q, {})[d] = dict(judged)
+    (tmp_path / "review" / "drafts_b.yaml").write_text(yaml.safe_dump(drafts))
+    inputs, rows = sel.write_previews(m, tasks, docs, tmp_path)
+    assert len(sel.check_b_problems(m, inputs, rows, tmp_path)) == 2       # nothing is approved yet
+    sheets = sorted((tmp_path / "review").glob("check_b_*.md"))
+    for p in sheets:
+        p.write_text(p.read_text().replace("- [ ] approved", "- [x] approved"))
+    sel.write_previews(m, tasks, docs, tmp_path)                           # unchanged, so the approval stays
+    assert sel.check_b_problems(m, inputs, rows, tmp_path) == []
+
+    docs[pairs[0][1]].text = docs[pairs[0][1]].text.replace("word1 ", "changed ")
+    inputs, rows = sel.write_previews(m, tasks, docs, tmp_path)            # a changed preview needs a new approval
+    assert len(sel.check_b_problems(m, inputs, rows, tmp_path)) == 1
+    assert list((tmp_path / "review").glob("check_b_*.old"))
+
+
+def test_committed_input_hashes_match_a_rebuild():
+    path = sel.OUT / "inputs_manifest.json"
+    if not (path.exists() and (bm.DATA / "corpus").exists()):
+        pytest.skip("benchmark data not downloaded")
+    m = json.loads((sel.OUT / "manifest.json").read_text())
+    rows = sel.build_inputs(m, {q: t.question for q, t in bm.load_tasks().items()}, sel.load_docs())
+    assert len(rows) == 30 and sel.inputs_sha(rows) == json.loads(path.read_text())["inputs_sha256"]
