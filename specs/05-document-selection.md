@@ -44,7 +44,8 @@ Work stops at every check until the author replies. Each command refuses to star
 10. One function builds all previews and never receives the labels:
    - **Title:** from the document header. If any of a question's 5 documents has no title, titles are omitted for all 5.
    - **URL:** unchanged.
-   - **Snippet:** header removed, Markdown links and images reduced to their text, whitespace collapsed, then the first 150 words, with at most 1,200 characters for languages written without spaces.
+   - **Snippet:** header removed, Markdown links and images reduced to their text, empty table cells and lines made only of table or rule characters dropped, whitespace collapsed, then the first 150 words, with at most 1,200 characters for languages written without spaces.
+     *Changed 2026-12-15, at Check B and before any model selection: dropping empty table markup was added, because two snippets for question 140 held almost nothing else. The rule applies to all 50 previews and changed 12.*
    - **Candidate ID:** A–E by display position, so a preference for a letter cannot look like a preference for a document.
 11. The model never sees annotations, reference answers, retrieval scores, docids, or internal filenames. A test checks this.
 12. For each preview, record document length, snippet length, missing fields, and truncation.

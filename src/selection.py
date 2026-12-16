@@ -410,8 +410,10 @@ def title_of(text: str) -> str | None:
 
 
 def snippet(text: str) -> str:
-    """First 150 words of the body, at most 1,200 characters. Markdown links and images keep only their text."""
-    t = body(text)
+    """First 150 words of the body, at most 1,200 characters. Markdown links and images keep only their text;
+    empty table cells and lines that hold only table or rule characters are dropped."""
+    t = re.sub(r"(?m)^[ \t|:=-]*$", "", body(text))
+    t = re.sub(r"(?:\|\s*){2,}", "| ", t)
     for pattern in (r"!\[([^\]]*)\]", r"\[([^\]]*)\]"):                      # images first: they can sit inside links
         t = re.sub(pattern + r"\((?:[^()\s]|\([^()\s]*\))*(?:\s+\"[^\"]*\")?\)", r"\1", t)
     return " ".join(t.split()[:SNIPPET_WORDS])[:SNIPPET_CHARS].rstrip()

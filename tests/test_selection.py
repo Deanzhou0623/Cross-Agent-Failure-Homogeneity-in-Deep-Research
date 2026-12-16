@@ -183,6 +183,11 @@ def test_snippet_is_the_first_words_of_the_body():
     assert sel.title_of(text) == "T" and sel.title_of("title: not a header\n" + LONG) is None
 
 
+def test_snippet_drops_empty_table_markup_but_keeps_cells():
+    table = "| Date | Player ||||||||\n|---|:---:|---|\n| 2025 | | x-y |\n=====\n- item"
+    assert sel.snippet(table) == "| Date | Player | 2025 | x-y | - item"
+
+
 def test_titles_are_omitted_for_all_if_one_is_missing():
     docs = {"1": sel.Doc(f"---\ntitle: One\n---\n{LONG}", "https://a"), "2": sel.Doc(LONG, "https://b")}
     assert {p["title"] for p in sel.build_previews(docs).values()} == {None}
