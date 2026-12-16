@@ -202,7 +202,7 @@ def read_replacements(out: Path = OUT) -> list[dict]:
 
 def _write_csv(path: Path, rows: list[dict], fields: list[str]) -> None:
     with path.open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fields)
+        w = csv.DictWriter(f, fields, lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
 
