@@ -27,7 +27,7 @@ Work stops at every check until the author replies. Each command refuses to star
 1. Read the `negative_docs` IDs and URLs from the pinned dataset revision into `data/negatives.jsonl`. Existing files in `data/` are not changed.
 2. A document passes **screening** if it has at least 100 words after its header is removed. This is a conservative rule for this pilot: a shorter document is out of scope, not bad. Drop duplicate IDs, exact duplicate texts, and negatives that are also gold or evidence for the same question.
 3. Length does not prove a document is usable. Automated checks flag likely extraction errors, boilerplate, and error or access pages among the selected documents. A flag never removes a document; the author decides at Check A.
-4. A question is **eligible** if at least 1 gold and 4 negative documents pass screening and it is not on the exclusion list. The list is kept in `configs/selection.yaml` with the source of each ID. **Sampling does not start until the 20 IDs of the earlier 20-question experiment are on it** (2 are known so far).
+4. A question is **eligible** if at least 1 gold and 4 negative documents pass screening and it is not on the exclusion list. The list is kept in `configs/selection.yaml` with the source of each ID. It has 48 IDs, which leaves 775 eligible questions.
 5. Sort eligible IDs as integers and shuffle once with seed 42. The first 10 are the sample; the rest, in order, are the reserve. Within each question, shuffle the sorted gold and negative IDs with seeds derived from 42 and the question ID. Take the first gold and the first 4 negatives; the rest are the replacement order.
 6. The manifest records question and document IDs, text hashes, dataset and corpus revisions, seeds, and both orders. `sampling_log.csv` records every exclusion and replacement with its reason. No model output is used at any point.
 
@@ -99,10 +99,9 @@ Work stops at every check until the author replies. Each command refuses to star
 ## Decisions
 
 1. Minimum length is 100 words, as a screening rule rather than a test of quality. (2026-12-15)
-2. Questions from the earlier Question's Gambit experiments are excluded too. (2026-12-15)
+2. Questions from the earlier Question's Gambit experiments are excluded too, including the 20-question list rebuilt from its scripts. (2026-12-15)
 3. A sixth module, `src/selection.py`, is approved for this pilot. (2026-12-15)
 
 ## Open questions
 
-1. What are the other 18 IDs of the earlier 20-question experiment? This blocks sampling.
-2. Which model? Proposed: `claude-haiku-5-5` at high effort, as in Phase 1. This is confirmed before the run, not now.
+1. Which model? Proposed: `claude-haiku-5-5` at high effort, as in Phase 1. This is confirmed before the run, not now.

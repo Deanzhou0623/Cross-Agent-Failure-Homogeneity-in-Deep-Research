@@ -36,7 +36,7 @@ From the [dataset card](https://huggingface.co/datasets/Tevatron/browsecomp-plus
 - There are no duplicate IDs within a list and no exact duplicate texts in the corpus.
 - No document is empty, but 5,763 have fewer than 100 words after the header is removed.
 
-**Eligible pool: 792 questions so far**, with at least 1 gold and 4 negative documents of 100 or more words. Without exclusions it is 822; the 30 known exclusions below remove 30. The 18 IDs still missing will lower it further.
+**Eligible pool: 775 questions**, with at least 1 gold and 4 negative documents of 100 or more words. Without exclusions it is 822. The 48 exclusions below remove 47; the other one already failed the document rule.
 
 Length does not prove that a document is usable. A trial of simple content checks (few letters, garbled characters, repeated lines, error or access pages) flagged 58 of 2,320 gold documents and 933 of 58,876 negatives that pass the length rule. These are prompts for review, not confirmed faults.
 
@@ -58,7 +58,7 @@ Length does not prove that a document is usable. A trial of simple content check
 
 ## Questions already seen
 
-**30 known so far; the list is not complete.** All of them are excluded.
+**48 questions are excluded.**
 
 | Source | IDs |
 | --- | --- |
@@ -69,9 +69,15 @@ Length does not prove that a document is usable. A trial of simple content check
 | Earlier project (Question's Gambit): five-question trace comparison | 244, 770, 781, 788, 792 |
 | Earlier project: second five-question batch | 126, 279, 685, 865, 1043 |
 | Earlier project: picked with the first batch, then not used | 793 |
-| Earlier project: 20-question experiment | 22, 484, **18 more not recovered** |
+| Earlier project: 20-question experiment (rebuilt, see below) | 22, 25, 67, 107, 113, 119, 191, 192, 233, 239, 411, 443, 468, 484, 486, 512, 535, 560, 571, 618 |
 
-**The 20-question list is missing.** The earlier repo commits the scripts but not the sampled IDs (`subset.json`, `q20.tsv`), and no local copy was found. ID 484 is named in that project's write-up, and 22 appears in local session history. The draw was deterministic (seed 42 on a subset built from local BM25 results), so it can be rebuilt. **The sample must not be drawn until these 18 IDs are known.**
+**How the 20 IDs were recovered.** The earlier repo commits its sampling scripts but not the list, so the draw was rebuilt on 2026-12-15 with the same scripts, seed 42, the public BM25 index (revision `b3f37f70`), and Anserini 1.6.0. Evidence that it matches the original:
+
+- the question file has the same SHA-256 as the one recorded in that repo;
+- the lowest ID is 22, which local session history shows as the first question run;
+- 484 is in the list, as that project's write-up says.
+
+The original list itself was not found, so this is a strong match and not a direct comparison.
 
 **Other limits:**
 
