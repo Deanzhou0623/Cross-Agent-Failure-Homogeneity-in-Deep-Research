@@ -4,7 +4,7 @@ How to work in this repository. It is a small research pilot: keep the code comp
 
 ## Workflow
 
-Work through the specs in order: `01-setup` → `02-agents` → `03-experiments` → `04-analysis`. For each spec:
+Work through the specs in order: `01-setup` → `02-agents` → `03-experiments` → `04-analysis` → `05-document-selection`. For each spec:
 
 1. Read it and propose a short plan.
 2. Implement it, with tests.
@@ -16,7 +16,7 @@ Each spec has: Goal, Requirements, Design notes, Done when, Open questions.
 ## Keep it small
 
 - Plain Python 3.11+ with `uv`, `pytest`, and the official provider SDKs.
-- Five modules in `src/`: `benchmark.py`, `models.py`, `agents.py`, `runner.py`, `analyze.py`.
+- Six modules in `src/`: `benchmark.py`, `models.py`, `agents.py`, `runner.py`, `analyze.py`, and `selection.py` (spec 05 only).
 - No frontend, database server, task queue, or deployment. Traces are JSONL files; outputs are CSV, JSON, or Markdown.
 - Settings (model IDs, thinking levels, budgets, task IDs) live in `configs/`, not in code.
 

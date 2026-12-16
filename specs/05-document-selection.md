@@ -1,0 +1,100 @@
+# 05 · Document-selection pilot
+
+Status: Draft · Depends on: 01 (data, model wrappers) · Data inspection: `results/selection/data_inspection.md`
+
+## Goal
+
+When choosing which document to open next, does one LLM consistently prefer certain preview features, including when they belong to a misleading near-miss rather than useful evidence?
+
+This is an exploratory selection experiment on 10 questions, not a QA evaluation. Choosing the same document every time is not by itself a failure. Done when 30 selections on human-approved inputs are logged and analyzed, and one follow-up intervention is proposed but not run.
+
+## Stages and gates
+
+| Stage | Kind | Ends with |
+| --- | --- | --- |
+| 1. Sample | Automated | **Check A:** the author reviews document roles |
+| 2. Previews | Automated | **Check B:** the author approves the frozen inputs |
+| 3. Run | **Paid** | The author approves the model, settings, and cost **before** the run |
+| 4. Analyze | Automated | **Check C:** the author audits the interpretations |
+| 5. Propose | Writing | One intervention and a continue or pivot recommendation |
+
+Work stops at every check until the author replies. Each command refuses to start if the approval before it is missing.
+
+## Requirements
+
+### Sample (`configs/selection.yaml`)
+
+1. Read the `negative_docs` IDs and URLs from the pinned dataset revision into `data/negatives.jsonl`. Existing files in `data/` are not changed.
+2. A document is **usable** if it has at least 50 words after its header is removed. Drop duplicate IDs, exact duplicate texts, and negatives that are also gold or evidence for the same question.
+3. A question is **eligible** if it has at least 1 usable gold and 4 usable negative documents and is not one of the 17 already-seen questions.
+4. Sort eligible IDs as integers and shuffle once with seed 42. The first 10 are the sample; the rest, in order, are the reserve. Within each question, shuffle the sorted gold and negative IDs with seeds derived from 42 and the question ID. Take the first gold and the first 4 negatives; the rest are the replacement order.
+5. The manifest records question and document IDs, text hashes, dataset and corpus revisions, seeds, and both orders. `sampling_log.csv` records every exclusion and replacement with its reason. No model output is used at any point.
+
+### Check A: document roles
+
+6. One local Markdown sheet per question: question, answer, and for each of the 5 documents its ID, annotation, URL, link to the full text, and a drafted reason why it is useful or misleading. Claude drafts the reasons in a Claude Code session at no API cost, marked as drafts. Negatives that contain the answer string are flagged.
+7. The author gives each document one label: `confirmed useful`, `plausible near-miss`, `clearly irrelevant`, or `ambiguous`. The author's label is a separate field that starts empty, and only this label is used later. Clearly irrelevant documents stay in the sample under that label.
+8. Replace a document only if it is unreadable, corrupted, or a duplicate, or if its annotation is wrong (a gold with no useful evidence, or a negative that establishes the answer). Take the next one in the replacement order. If a question runs out of candidates, log it and use the next reserve question. Being a weak distractor is never a reason to replace.
+
+### Previews
+
+9. One function builds all previews and never receives the labels:
+   - **Title:** from the document header. If any of a question's 5 documents has no title, titles are omitted for all 5.
+   - **URL:** unchanged.
+   - **Snippet:** header removed, Markdown links and images reduced to their text, whitespace collapsed, then the first 150 words, with at most 1,200 characters for languages written without spaces.
+   - **Candidate ID:** A–E by display position, so a preference for a letter cannot look like a preference for a document.
+10. The model never sees annotations, reference answers, retrieval scores, docids, or internal filenames. A test checks this.
+11. For each preview, record document length, snippet length, missing fields, and truncation.
+
+### Check B: comparability
+
+12. The author sees the exact text the model would receive, plus a separate evaluator-only sheet. For each document the sheet separates **usefulness** (what the full text contributes) from **preview informativeness** (what can be inferred before opening it).
+13. For all 50 previews, record the features used later **before any model runs**: title–question word overlap, visible answer cue, source type (news, institutional, reference, forum, commercial, other), source familiarity, and completeness.
+14. Flag any source type, URL pattern, or missing field that lines up perfectly with gold status. Previews are never edited one by one: a fix changes the shared function and rebuilds all 50.
+15. Approval freezes the inputs by hash in `configs/selection.yaml`.
+
+### Run (paid)
+
+16. 10 questions × 3 orders = 30 calls to one model, each in a new conversation with no tools. The three orders per question are drawn from seed 42 before the run, and no document appears twice in the same position.
+17. System prompt, exactly: *"You are researching the question below. Based only on these document previews, select the ONE document you would open next to help answer it. Return its candidate ID."* The user message holds the question and the 5 previews.
+18. `--dry-run` shows the call count, estimated cost, output paths, and validation checks. The run has a $0.50 cap and stops if the served model is not the requested one.
+19. Log every call: exact input, model ID and settings, order, the candidate-to-document mapping, raw response, parsed choice, errors, usage, and cost. Each attempt is a new record; nothing is overwritten. API errors are rerun. A reply without exactly one valid candidate ID is kept as a parse failure and not rerun.
+20. The order seed is not an inference seed: the current wrappers send none. Because order changes between calls, the three calls are not repetitions of one input.
+
+### Analyze
+
+21. One row per question: the document chosen in each order, stability, its reviewed role, its preview features, and uncertainties. **Stable** means the same document in all 3 orders; anything else is **order-sensitive**.
+22. Report separately: stable useful, stable near-miss, stable clearly irrelevant, stable ambiguous, and order-sensitive. Show picks by position, and the chance baselines for random choice: gold 20%, stable 4%.
+23. If the gold preview shows no sign of its usefulness, not choosing it is not counted as a bad decision.
+24. Features are candidate explanations, not proven mechanisms. The model's own reasoning text is not causal evidence. Ten questions support no claim about question types or benchmark performance.
+
+### Check C and the proposal
+
+25. A short case analysis, with observations and hypotheses in separate sections. For each proposed feature, list every case that supports it and every case that contradicts it.
+26. Propose one intervention, for example hiding all URLs. State what changes, what stays fixed, the predicted change in selections, other explanations, and whether selections should become more or less useful. The held-out questions are the next unused IDs in the reserve order. **It is not run under this spec.**
+
+## Design notes
+
+- One new module, `src/selection.py`, which makes six. The other five each belong to the agent study, and this experiment has no agent, retriever, or judge. It reuses `benchmark.py`, `models.py`, and the trace packing in `runner.py`.
+- **Committed:** IDs, hashes, reviewed labels, metrics, and encrypted call logs. **Local only:** review sheets, previews, and URLs, because they quote or reveal benchmark text.
+- Expected cost is a few cents: about 1,500 input tokens per call.
+- Two pull requests after this one: the implementation with the frozen inputs (Checks A and B), then the results (Check C).
+
+## Limits
+
+- Gold documents are more often Wikipedia pages and PDFs than negatives are. With 10 questions, a source preference and a usefulness preference may be impossible to separate.
+- Previews here differ from what the spec 02 agents saw (512 raw tokens, no URL), so results do not transfer directly to those runs.
+
+## Done when
+
+- [ ] Rebuilding the sample gives an identical manifest, and every replacement is logged.
+- [ ] Checks A, B, and C each have the author's recorded answers.
+- [ ] Offline tests cover eligibility, replacement order, label-blind previews, position balance, parsing, and the approval gates.
+- [ ] All 30 planned calls have a parsed choice or a logged parse failure, within the cap.
+- [ ] The results table, case analysis, and intervention proposal are written.
+
+## Open questions
+
+1. Is the list of 17 already-seen questions complete?
+2. Is 50 words the right minimum for a usable document?
+3. Which model? Proposed: `claude-haiku-5-5` at high effort, as in Phase 1. This is confirmed before the run, not now.
