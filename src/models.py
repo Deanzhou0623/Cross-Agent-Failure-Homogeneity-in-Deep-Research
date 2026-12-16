@@ -53,7 +53,7 @@ class Response:
 
 def load_model(key: str, path: Path | None = None) -> dict:
     cfg = yaml.safe_load((path or ROOT / "configs" / "models.yaml").read_text())
-    for phase in ("phase1", "phase2"):
+    for phase in ("phase1", "phase2", "selection"):
         if key in cfg.get(phase, {}):
             return {**cfg[phase][key], "key": key, "phase": phase,
                     "max_output_tokens": cfg.get("max_output_tokens", 32000)}
@@ -335,6 +335,51 @@ class GeminiConversation(Conversation):
 
 
 # --------------------------------------------------------------------------- #
+# OpenRouter (spec 05: one question, one answer, no tools)
+# --------------------------------------------------------------------------- #
+
+class OpenRouterConversation(Conversation):
+    provider = "openrouter"
+
+    def __init__(self, mcfg: dict, system: str):
+        super().__init__(mcfg, system)
+        import os
+
+        import openai
+
+        self.client = openai.OpenAI(base_url="https://openrouter.ai/api/v1", api_key=os.environ["OPENROUTER_API_KEY"])
+        self.messages: list[dict] = [{"role": "system", "content": system}]
+
+    def add_user(self, text):
+        self.messages.append({"role": "user", "content": text})
+
+    def step(self, tools, tool_choice="auto"):
+        if tools:
+            raise NotImplementedError("this wrapper has no tool support")
+        request = {"model": self.model_id, "max_tokens": self.mcfg["max_output_tokens"],
+                   "extra_body": {"provider": {"order": [self.mcfg["pin_provider"]], "allow_fallbacks": False},
+                                  "reasoning": {"effort": self.mcfg["reasoning"]["effort"]}}}
+        t0 = time.monotonic()
+        resp, attempts = _retry(lambda: self.client.chat.completions.create(**request, messages=self.messages))
+        latency = (time.monotonic() - t0) * 1000
+        if not resp.choices:                      # OpenRouter can return HTTP 200 with an error body
+            raise RuntimeError(f"no choices in the response: {getattr(resp, 'error', None)}")
+        msg = resp.choices[0].message
+        self.messages.append({"role": "assistant", "content": msg.content or ""})
+        usage = {"input": resp.usage.prompt_tokens, "cached_input": 0, "cache_write": 0,
+                 "output": resp.usage.completion_tokens, "reasoning": None}
+        return Response(msg.content or "", [], getattr(msg, "reasoning", None), usage,
+                        compute_cost(self.mcfg["price"], usage), latency, resp.choices[0].finish_reason, resp.model,
+                        {**request, "attempts": attempts, "served_by": getattr(resp, "provider", None)})
+
+    def native_history(self):
+        return self.messages
+
+    def _store(self):
+        return self.messages
+
+
+# --------------------------------------------------------------------------- #
 # Mock (tests and development; never calls an API)
 # --------------------------------------------------------------------------- #
 
@@ -383,7 +428,7 @@ class MockConversation(Conversation):
 
 
 PROVIDERS = {"anthropic": AnthropicConversation, "openai": OpenAIConversation,
-             "gemini": GeminiConversation, "mock": MockConversation}
+             "gemini": GeminiConversation, "openrouter": OpenRouterConversation, "mock": MockConversation}
 
 
 def open_conversation(mcfg: dict, system: str) -> Conversation:

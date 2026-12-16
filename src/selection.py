@@ -1,6 +1,6 @@
 """Document-selection pilot (spec 05): which of five document previews does one model open next?
 
-Two commands cost money: `search` (one query embedding per question) and `run` (30 model calls).
+Two commands cost money: `search` (one query embedding per question) and `run` (30 calls per model).
 
     python -m src.selection fetch-negatives   # negative_docs IDs -> data/negatives.jsonl (a few MB)
     python -m src.selection search [--dry-run]   # top-100 results per sampled question -> search.json
@@ -34,7 +34,7 @@ import yaml
 from src import benchmark as bm
 
 OUT = bm.ROOT / "results" / "selection"
-RUN = bm.ROOT / "results" / "selection_run"       # <call_id>/attempt-<n>.jsonl, as in the agent study
+RUN = bm.ROOT / "results" / "selection_run"       # <model>/<call_id>/attempt-<n>.jsonl
 NEGATIVES = bm.DATA / "negatives.jsonl"
 LABELS = ("confirmed useful", "plausible near-miss", "clearly irrelevant", "ambiguous")
 REASONS = ("unreadable", "corrupted", "boilerplate", "duplicate", "wrong_annotation")
@@ -673,13 +673,17 @@ def run_plan(rows: list[dict], mcfg: dict, rcfg: dict, run: Path = RUN) -> dict:
             "cap_usd": rcfg["cost_cap_usd"]}
 
 
-def run_calls(rows: list[dict], mcfg: dict, rcfg: dict, run: Path = RUN, meta: dict | None = None) -> dict:
-    """One call per input, each in a new conversation without tools. Finished calls are never repeated."""
+def run_calls(rows: list[dict], mcfg: dict, rcfg: dict, run: Path = RUN, meta: dict | None = None,
+              already: float = 0.0) -> dict:
+    """One call per input, each in a new conversation without tools. Finished calls are never repeated.
+
+    already: what the other models have spent under the same cap.
+    """
     from src import models
 
     plan, errors = run_plan(rows, mcfg, rcfg, run), 0
     for r in plan["todo"]:
-        spent = run_plan(rows, mcfg, rcfg, run)["spent_usd"]
+        spent = already + run_plan(rows, mcfg, rcfg, run)["spent_usd"]
         if spent + call_bound(r, mcfg) > rcfg["cost_cap_usd"]:
             raise SystemExit(f"stopped before {r['call_id']}: ${spent:.4f} spent, the next call could cross the cap")
         folder = run / r["call_id"]
@@ -777,7 +781,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.cmd == "pack":
         from src.runner import pack
 
-        print(f"{pack(RUN.name)} files encrypted")
+        print(f"{sum(pack(f'{RUN.name}/{k}') for k in bm.load_config('selection')['run']['models'])} files encrypted")
         return
 
     tasks, docs = bm.load_tasks(), load_docs()
@@ -786,29 +790,37 @@ def main(argv: list[str] | None = None) -> None:
         from src.runner import git_dirty
 
         scfg = bm.load_config("selection")
-        rcfg, mcfg = scfg["run"], load_model(scfg["run"]["model"])
+        rcfg, models = scfg["run"], {k: load_model(k) for k in scfg["run"]["models"]}
         rows = approved_inputs(json.loads((OUT / "manifest.json").read_text()), tasks, docs, scfg)
         if args.cmd == "verify-run":
-            summary, problems = verify_run(rows, mcfg, rcfg)
-            print(json.dumps(summary, indent=1))
+            results = {k: verify_run(rows, m, rcfg, RUN / k) for k, m in models.items()}
+            print(json.dumps({k: summary for k, (summary, _) in results.items()}, indent=1))
+            problems = [f"{k} {p}" for k, (_, found) in results.items() for p in found]
+            if sum(summary["spent_usd"] for summary, _ in results.values()) > rcfg["cost_cap_usd"]:
+                problems.append("over the cost cap")
             raise SystemExit("\n".join(problems) if problems else 0)
-        plan = run_plan(rows, mcfg, rcfg)
+        plans = {k: run_plan(rows, m, rcfg, RUN / k) for k, m in models.items()}
+        estimate = sum(p["estimated_usd"] for p in plans.values())
         print(json.dumps({
-            "model": mcfg["model_id"], "reasoning": mcfg["reasoning"], "max_output_tokens": mcfg["max_output_tokens"],
-            "tools": [], "inputs_sha256": scfg["inputs_sha256"], **{k: v for k, v in plan.items() if k != "todo"},
-            "todo": len(plan["todo"]), "output": str(RUN.relative_to(bm.ROOT)) + "/<call_id>/attempt-<n>.jsonl",
+            "models": {k: {"model_id": m["model_id"], "reasoning": m["reasoning"], "max_output_tokens": m["max_output_tokens"],
+                           **{n: v for n, v in plans[k].items() if n not in ("todo", "cap_usd")}, "todo": len(plans[k]["todo"])}
+                       for k, m in models.items()},
+            "tools": [], "inputs_sha256": scfg["inputs_sha256"], "estimated_usd": round(estimate, 4),
+            "cap_usd": rcfg["cost_cap_usd"], "output": str(RUN.relative_to(bm.ROOT)) + "/<model>/<call_id>/attempt-<n>.jsonl",
             "checks": {"Check A labels": "ok", "inputs match the Check B approval": "ok", "features recorded": "ok",
-                       "worst case within the cap": plan["spent_usd"] + plan["max_usd"] <= plan["cap_usd"],
                        "src/ and configs/ committed": not git_dirty()}}, indent=1))
-        if args.dry_run or not plan["todo"]:
+        if args.dry_run or not any(p["todo"] for p in plans.values()):
             return
         if git_dirty():
             raise SystemExit("src/ or configs/ has uncommitted changes; nothing was run")
-        if args.confirm_cost is None or round(args.confirm_cost, 2) != round(plan["estimated_usd"], 2):
-            raise SystemExit(f"PAID RUN: add --confirm-cost {plan['estimated_usd']:.2f} to proceed; nothing was run")
+        if args.confirm_cost is None or round(args.confirm_cost, 2) != round(estimate, 2):
+            raise SystemExit(f"PAID RUN: add --confirm-cost {estimate:.2f} to proceed; nothing was run")
         bm.load_env()
         commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=bm.ROOT, capture_output=True, text=True).stdout.strip()
-        print(json.dumps(run_calls(rows, mcfg, rcfg, meta={"git_commit": commit, "inputs_sha256": scfg["inputs_sha256"]})))
+        for k, m in models.items():
+            others = sum(run_plan(rows, o, rcfg, RUN / j)["spent_usd"] for j, o in models.items() if j != k)
+            print(k, json.dumps(run_calls(rows, m, rcfg, RUN / k, already=others, meta={
+                "model_key": k, "git_commit": commit, "inputs_sha256": scfg["inputs_sha256"]})), flush=True)
         return
     if args.cmd == "sheets":
         print("sheets written, kept:", write_sheets(json.loads((OUT / "manifest.json").read_text()), tasks, docs))

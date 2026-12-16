@@ -45,5 +45,14 @@ phase2:
     fallback_model_id: gemini-3.6-flash
     billing: google_credits
 
+# Spec 05 only; not part of the agent study
+selection:
+  gpt_oss:
+    provider: openrouter
+    model_id: openai/gpt-oss-120b
+    pin_provider: deepinfra/bf16         # no fallback to other providers or quantizations
+    reasoning: {effort: high}
+    price: {input: 0.037, output: 0.17}  # checked 2026-12-16
+
 # Shared call settings
 max_output_tokens: 16000   # per call, thinking included; same for every model (spec 02, item 3)

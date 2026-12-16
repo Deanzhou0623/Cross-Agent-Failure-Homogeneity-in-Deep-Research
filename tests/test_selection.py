@@ -281,7 +281,7 @@ def test_parse_choice(reply, choice):
 
 MOCK = {"provider": "mock", "model_id": "mock-1", "reasoning": {"effort": "high"}, "max_output_tokens": 1000,
         "price": {"input": 0.1, "output": 0.5}}
-RCFG = {"model": "mock", "cost_cap_usd": 0.5, "expected_output_tokens": 100}
+RCFG = {"cost_cap_usd": 0.5, "expected_output_tokens": 100}
 
 
 def mock_rows(n=3):
@@ -336,6 +336,8 @@ def test_run_stops_at_the_cap_and_on_a_wrong_model(tmp_path):
     bound = sel.call_bound(rows[0], MOCK)
     with pytest.raises(SystemExit, match="cross the cap"):
         sel.run_calls(rows, MOCK, {**RCFG, "cost_cap_usd": bound * 0.9}, tmp_path / "a")
+    with pytest.raises(SystemExit, match="cross the cap"):       # the other models' spending counts too
+        sel.run_calls(rows, MOCK, {**RCFG, "cost_cap_usd": bound * 1.5}, tmp_path / "a", already=bound)
     assert not (tmp_path / "a").exists()
     other = {**MOCK, "script": [{"text": "A", "served_model": "other-2"}]}
     with pytest.raises(SystemExit, match="got other-2"):

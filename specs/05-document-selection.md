@@ -59,9 +59,9 @@ Work stops at every check until the author replies. Each command refuses to star
 
 ### Run (paid)
 
-17. 10 questions × 3 orders = 30 calls to one model, each in a new conversation with no tools. The three orders per question are drawn from seed 42 before the run, and no document appears twice in the same position.
+17. 10 questions × 3 orders = 30 calls per model, each in a new conversation with no tools. Three models get the same 30 inputs: `claude-haiku-5-5`, `gpt-oss-120b`, and `gpt-6.1-terra`. Each model is analyzed on its own; agreement between them is reported separately. The three orders per question are drawn from seed 42 before the run, and no document appears twice in the same position.
 18. System prompt, exactly: *"You are researching the question below. Based only on these document previews, select the ONE document you would open next to help answer it. Return its candidate ID."* The user message holds the question and the 5 previews.
-19. `--dry-run` shows the call count, estimated cost, output paths, and validation checks. The run has a $0.50 cap and stops if the served model is not the requested one.
+19. `--dry-run` shows the call count, estimated cost, output paths, and validation checks. The run has a $0.50 cap for all models together and stops if the served model is not the requested one.
 20. Log every call: exact input, model ID and settings, order, the candidate-to-document mapping, raw response, parsed choice, errors, usage, and cost. Each attempt is a new record; nothing is overwritten. API errors are rerun. A reply without exactly one valid candidate ID is kept as a parse failure and not rerun. Parsing rule, fixed before the run: a line that holds only an ID is the returned ID; without such a line, the reply must name exactly one candidate. Logs are in `results/selection_run/`.
 21. The order seed is not an inference seed: the current wrappers send none, so sampling randomness is uncontrolled. Each order gets one call, so the three calls are not repetitions of one input.
 
@@ -72,7 +72,7 @@ Work stops at every check until the author replies. Each command refuses to star
    - **Variable across orders:** all 3 calls gave a valid choice, and they were not all the same.
    - **Incomplete / parse failure:** at least one call has no valid choice, whatever the others chose. Show the valid choices and the reason for each missing one.
 23. Report separately: stable useful, stable near-miss, stable clearly irrelevant, stable ambiguous, variable across orders, and incomplete. Incomplete questions count as neither stable nor variable, and every rate states how many questions it covers. Show picks by position, and the chance baselines for random choice: gold 20%, stable 4%.
-24. If the gold preview shows no sign of its usefulness, not choosing it is not counted as a bad decision.
+24. If the gold preview shows no sign of its usefulness, not choosing it is not counted as a bad decision. If it shows only a partial hint (informativeness "some": questions 619, 183, 804, 529, 449), the question is reported in a separate group, and not choosing gold there is not called a bad decision either.
 25. Features are candidate explanations, not proven mechanisms. The model's own reasoning text is not causal evidence. Ten questions support no claim about question types or benchmark performance.
 
 ### Check C and the proposal
@@ -111,7 +111,8 @@ Work stops at every check until the author replies. Each command refuses to star
 2. Questions from the earlier Question's Gambit experiments are excluded too, including the 20-question list rebuilt from its scripts. (2026-12-15)
 3. A sixth module, `src/selection.py`, is approved for this pilot. (2026-12-15)
 4. Distractors come from real search results instead of random `negative_docs`. The query embeddings cost under $0.01. (2026-12-15)
+5. Models: `claude-haiku-5-5` (high effort), `gpt-oss-120b` (high, OpenRouter pinned to DeepInfra bf16), and `gpt-6.1-terra` (medium, as in Phase 2). All settings, the parsing rule, and the partial-hint group were fixed before the first call. (2026-12-16)
 
 ## Open questions
 
-1. Which model? Proposed: `claude-haiku-5-5` at high effort, as in Phase 1. This is confirmed before the run, not now.
+None.
