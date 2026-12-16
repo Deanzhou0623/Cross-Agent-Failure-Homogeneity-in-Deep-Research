@@ -383,3 +383,30 @@ def test_paid_command_refuses_without_the_confirmed_cost(monkeypatch):
     with pytest.raises(SystemExit, match="uncommitted"):
         sel.main(["run", "--confirm-cost", "0.03"])
     assert called == []
+
+
+def test_selection_patterns():
+    assert sel.selection_pattern(["1", "1", "1"]) == "stable"
+    assert sel.selection_pattern(["1", "2", "1"]) == "variable across orders"
+    assert sel.selection_pattern(["1", "1", None]) == "incomplete"         # two matching choices and one parse failure
+    assert sel.selection_pattern(["1", "1"]) == "incomplete"
+
+
+def test_analysis_counts_patterns_labels_and_chance():
+    def feature(q, d, role, label, info):
+        return {"query_id": q, "docid": d, "role": role, "label": label, "informativeness": info, "source_type": "news",
+                "familiarity": "low", "answer_cue": "none", "opening": "content", "title_overlap": "1"}
+    features = [feature(q, f"{q}{i}", "gold" if i == 0 else "distractor", sel.LABELS[min(i, 2)], "strong" if q == "1" else "some")
+                for q in ("1", "2", "3") for i in range(5)]
+    picks = {"1": ["10", "10", "10"], "2": ["21", "21", "21"], "3": ["30", None, "30"]}
+    calls = {"m": [{"query_id": q, "order": k, "chosen_docid": d, "choice": "A" if d else None}
+                   for q, ds in picks.items() for k, d in enumerate(ds, 1)]}
+    calls["n"] = calls["m"]
+    table, out = sel.analyze(calls, features)
+    m = out["models"]["m"]
+    assert [r["pattern"] for r in table[:3]] == ["stable", "stable", "incomplete"]
+    assert m["patterns"] == {"stable": 2, "variable across orders": 0, "incomplete": 1}
+    assert m["stable_by_label"]["plausible near-miss"] == 1 and m["stable_gold"] == 1
+    assert m["picks_gold"] == {"picks": 5, "of": 8, "by_chance": 1.6}       # 8 valid picks at 1 in 5
+    assert m["by_group"]["gold preview partial hint"]["stable plausible near-miss"] == 1
+    assert out["agreement"] == {"m and n": {"both stable": 2, "same document": 2}}

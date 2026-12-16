@@ -13,6 +13,7 @@ Two commands cost money: `search` (one query embedding per question) and `run` (
     python -m src.selection run --dry-run     # call count, cost, paths, and checks; calls nothing
     python -m src.selection run --confirm-cost X.XX   # PAID, needs the author's approval each time
     python -m src.selection verify-run        # are the logged calls complete and exactly what was approved?
+    python -m src.selection analyze           # selections.csv and analysis.json
     python -m src.selection pack              # encrypt the call logs for committing
 """
 
@@ -747,13 +748,78 @@ def verify_run(rows: list[dict], mcfg: dict, rcfg: dict, run: Path = RUN) -> tup
 
 
 # --------------------------------------------------------------------------- #
+# Analysis (spec 05, items 22-25). One call per order: a change of choice is not proof of an order effect.
+# --------------------------------------------------------------------------- #
+
+FEATURES = ("source_type", "familiarity", "answer_cue", "informativeness", "opening")
+
+
+def selection_pattern(choices: list[str | None]) -> str:
+    if len(choices) != N_ORDERS or None in choices:
+        return "incomplete"
+    return "stable" if len(set(choices)) == 1 else "variable across orders"
+
+
+def analyze(calls: dict[str, list[dict]], features: list[dict]) -> tuple[list[dict], dict]:
+    """calls: model -> finished calls. features: rows of preview_features.csv. Returns (table rows, summary)."""
+    feat = {(f["query_id"], f["docid"]): f for f in features}
+    by_question: dict[str, list[dict]] = {}
+    for f in features:
+        by_question.setdefault(f["query_id"], []).append(f)
+    n_q, table, summary = len(by_question), [], {}
+    for model, found in calls.items():
+        mine = []
+        for qid, docs in by_question.items():
+            got = sorted((c for c in found if c["query_id"] == qid), key=lambda c: c["order"])
+            picks = [c["chosen_docid"] for c in got]
+            pattern = selection_pattern(picks)
+            gold = next(d for d in docs if d["role"] == "gold")
+            f = feat[qid, picks[0]] if pattern == "stable" else {}
+            mine.append({"model": model, "query_id": qid, "gold": gold["docid"], "gold_informativeness": gold["informativeness"],
+                         "gold_answer_cue": gold["answer_cue"], **{f"order_{i}": (picks[i - 1] if len(picks) >= i else None) or ""
+                                                                   for i in range(1, N_ORDERS + 1)},
+                         "labels": " / ".join(feat[qid, d]["label"] if d else "none" for d in picks), "pattern": pattern,
+                         "stable_label": f.get("label", ""), **{f"stable_{n}": f.get(n, "") for n in (*FEATURES, "title_overlap")}})
+        table += mine
+        valid = [(c["query_id"], c["chosen_docid"]) for c in found if c["chosen_docid"]]
+
+        def share(test):
+            """Share of valid picks that pass the test, next to the share a random choice would give."""
+            chance = sum(sum(map(test, by_question[q])) / len(by_question[q]) for q, _ in valid)
+            return {"picks": sum(test(feat[v]) for v in valid), "of": len(valid), "by_chance": round(chance, 1)}
+
+        groups = {"gold preview strong": [r for r in mine if r["gold_informativeness"] == "strong"],
+                  "gold preview partial hint": [r for r in mine if r["gold_informativeness"] != "strong"]}
+        summary[model] = {
+            "patterns": {k: sum(r["pattern"] == k for r in mine) for k in ("stable", "variable across orders", "incomplete")},
+            "stable_by_label": {k: sum(r["stable_label"] == k for r in mine) for k in LABELS},
+            "stable_gold": sum(r["pattern"] == "stable" and r["order_1"] == r["gold"] for r in mine), "questions": n_q,
+            "by_group": {g: {"questions": len(rs), "stable gold": sum(r["pattern"] == "stable" and r["order_1"] == r["gold"] for r in rs),
+                             **{f"stable {k}": sum(r["stable_label"] == k for r in rs) for k in LABELS},
+                             "not stable": sum(r["pattern"] != "stable" for r in rs)} for g, rs in groups.items()},
+            "picks_gold": share(lambda f: f["role"] == "gold"),
+            "picks_by_label": {k: share(lambda f, k=k: f["label"] == k) for k in LABELS},
+            "picks_by_position": {p: sum(c["choice"] == p for c in found) for p in "ABCDE"},
+            "picks_by_feature": {n: {v: share(lambda f, n=n, v=v: f[n] == v) for v in sorted({f[n] for f in features})} for n in FEATURES},
+        }
+    same = {}
+    for a in calls:
+        for b in calls:
+            if a < b:
+                rows = [(x, y) for x in table for y in table if x["model"] == a and y["model"] == b and x["query_id"] == y["query_id"]
+                        and x["pattern"] == y["pattern"] == "stable"]
+                same[f"{a} and {b}"] = {"both stable": len(rows), "same document": sum(x["order_1"] == y["order_1"] for x, y in rows)}
+    return table, {"models": summary, "agreement": same}
+
+
+# --------------------------------------------------------------------------- #
 # CLI
 # --------------------------------------------------------------------------- #
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("fetch-negatives", "sample", "sheets", "labels", "previews", "freeze", "verify-run", "pack"):
+    for name in ("fetch-negatives", "sample", "sheets", "labels", "previews", "freeze", "verify-run", "pack", "analyze"):
         sub.add_parser(name)
     sp = sub.add_parser("search")
     sp.add_argument("--dry-run", action="store_true")
@@ -778,6 +844,16 @@ def main(argv: list[str] | None = None) -> None:
         print(f"{len(rows)} labels -> {OUT / 'labels_a.csv'}")
         return
 
+    if args.cmd == "analyze":
+        with (OUT / "preview_features.csv").open(newline="") as f:
+            features = list(csv.DictReader(f))
+        calls = {k: [a for d in sorted((RUN / k).iterdir()) for a in read_attempts(d.name, RUN / k) if a["status"] == "ok"]
+                 for k in bm.load_config("selection")["run"]["models"] if (RUN / k).exists()}
+        table, summary = analyze(calls, features)
+        _write_csv(OUT / "selections.csv", table, list(table[0]))
+        (OUT / "analysis.json").write_text(json.dumps(summary, indent=1) + "\n")
+        print(json.dumps(summary, indent=1))
+        return
     if args.cmd == "pack":
         from src.runner import pack
 
