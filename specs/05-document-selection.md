@@ -62,7 +62,7 @@ Work stops at every check until the author replies. Each command refuses to star
 17. 10 questions × 3 orders = 30 calls to one model, each in a new conversation with no tools. The three orders per question are drawn from seed 42 before the run, and no document appears twice in the same position.
 18. System prompt, exactly: *"You are researching the question below. Based only on these document previews, select the ONE document you would open next to help answer it. Return its candidate ID."* The user message holds the question and the 5 previews.
 19. `--dry-run` shows the call count, estimated cost, output paths, and validation checks. The run has a $0.50 cap and stops if the served model is not the requested one.
-20. Log every call: exact input, model ID and settings, order, the candidate-to-document mapping, raw response, parsed choice, errors, usage, and cost. Each attempt is a new record; nothing is overwritten. API errors are rerun. A reply without exactly one valid candidate ID is kept as a parse failure and not rerun.
+20. Log every call: exact input, model ID and settings, order, the candidate-to-document mapping, raw response, parsed choice, errors, usage, and cost. Each attempt is a new record; nothing is overwritten. API errors are rerun. A reply without exactly one valid candidate ID is kept as a parse failure and not rerun. Parsing rule, fixed before the run: a line that holds only an ID is the returned ID; without such a line, the reply must name exactly one candidate. Logs are in `results/selection_run/`.
 21. The order seed is not an inference seed: the current wrappers send none, so sampling randomness is uncontrolled. Each order gets one call, so the three calls are not repetitions of one input.
 
 ### Analyze

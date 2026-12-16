@@ -1,4 +1,4 @@
-"""Offline tests for spec 05, stages 1 and 2: sampling, Check A, previews, and Check B."""
+"""Offline tests for spec 05, stages 1 to 3: sampling, Check A, previews, Check B, and the run with the mock model."""
 
 import inspect
 import json
@@ -265,3 +265,119 @@ def test_committed_input_hashes_match_a_rebuild():
     m = json.loads((sel.OUT / "manifest.json").read_text())
     rows = sel.build_inputs(m, {q: t.question for q, t in bm.load_tasks().items()}, sel.load_docs())
     assert len(rows) == 30 and sel.inputs_sha(rows) == json.loads(path.read_text())["inputs_sha256"]
+
+
+@pytest.mark.parametrize("reply, choice", [
+    ("B", "B"), ("**C**", "C"), ("Candidate D", "D"), ("candidate ID: E", "E"), ("**Candidate A**", "A"), ("Candidate ID: **B**", "B"),
+    ("I would open Candidate B because it lists the match.", "B"), ("**D** - it names the song.", "D"),
+    ("C\n\nUnlike Candidate A, it shows the year.", "C"),             # the line with only an ID is the answer
+    ("Candidate A is a list. Candidate B is better.", None), ("B\nD", None), ("", None), ("A good choice is hard.", None),
+    ("F", None), ("Candidates look weak.", None),
+])
+def test_parse_choice(reply, choice):
+    letter, problem = sel.parse_choice(reply)
+    assert letter == choice and (problem is None) == (choice is not None)
+
+
+MOCK = {"provider": "mock", "model_id": "mock-1", "reasoning": {"effort": "high"}, "max_output_tokens": 1000,
+        "price": {"input": 0.1, "output": 0.5}}
+RCFG = {"model": "mock", "cost_cap_usd": 0.5, "expected_output_tokens": 100}
+
+
+def mock_rows(n=3):
+    return [{"call_id": f"7-{k}", "query_id": "7", "order": k, "docids": ["11", "12", "13", "14", "15"], "system": sel.SYSTEM,
+             "user": f"input {k}"} for k in range(1, n + 1)]
+
+
+def test_run_logs_every_call_and_never_repeats_one(tmp_path):
+    rows = mock_rows()
+    mock = {**MOCK, "script": [{"text": "Candidate B", "reasoning_summary": "short"}]}
+    assert sel.run_calls(rows, mock, RCFG, tmp_path)["done"] == 3
+    a = sel.read_attempts("7-1", tmp_path)[0]
+    assert (a["choice"], a["chosen_docid"], a["response"], a["user"], a["tools"]) == ("B", "12", "Candidate B", "input 1", [])
+    assert a["cost_usd"] > 0 and a["usage"]["output"] == 20 and a["reasoning_summary"] == "short"
+    before = {p: p.read_bytes() for p in tmp_path.rglob("*.jsonl")}
+    sel.run_calls(rows, mock, RCFG, tmp_path)
+    assert before == {p: p.read_bytes() for p in tmp_path.rglob("*.jsonl")}
+    assert sel.verify_run(rows, mock, RCFG, tmp_path)[1] == []
+    changed = [{**rows[0], "user": "something else"}, *rows[1:]]
+    assert any("not the approved one" in p for p in sel.verify_run(changed, mock, RCFG, tmp_path)[1])
+
+
+def test_parse_failure_is_kept_and_not_rerun(tmp_path):
+    rows, bad = mock_rows(1), {**MOCK, "script": [{"text": "Candidate A or Candidate B"}]}
+    sel.run_calls(rows, bad, RCFG, tmp_path)
+    assert sel.run_plan(rows, bad, RCFG, tmp_path)["todo"] == []
+    summary, problems = sel.verify_run(rows, bad, RCFG, tmp_path)
+    assert summary["parse_failures"] == 1 and problems == []
+
+
+def test_api_errors_are_logged_and_rerun_as_a_new_attempt(tmp_path, monkeypatch):
+    from src import models
+    rows, mock = mock_rows(2), {**MOCK, "script": [{"text": "A"}]}
+    real, fail = models.open_conversation, {"on": True}
+
+    def flaky(mcfg, system):
+        if fail["on"]:
+            raise RuntimeError("overloaded")
+        return real(mcfg, system)
+
+    monkeypatch.setattr(models, "open_conversation", flaky)
+    assert sel.run_calls(rows, mock, RCFG, tmp_path)["done"] == 0
+    with pytest.raises(SystemExit, match="3 API errors"):
+        sel.run_calls(mock_rows(3), mock, RCFG, tmp_path)
+    fail["on"] = False
+    sel.run_calls(rows, mock, RCFG, tmp_path)
+    assert [a["status"] for a in sel.read_attempts("7-1", tmp_path)] == ["api_error", "api_error", "ok"]
+
+
+def test_run_stops_at_the_cap_and_on_a_wrong_model(tmp_path):
+    rows = mock_rows()
+    bound = sel.call_bound(rows[0], MOCK)
+    with pytest.raises(SystemExit, match="cross the cap"):
+        sel.run_calls(rows, MOCK, {**RCFG, "cost_cap_usd": bound * 0.9}, tmp_path / "a")
+    assert not (tmp_path / "a").exists()
+    other = {**MOCK, "script": [{"text": "A", "served_model": "other-2"}]}
+    with pytest.raises(SystemExit, match="got other-2"):
+        sel.run_calls(rows, other, RCFG, tmp_path / "b")
+    assert len(list((tmp_path / "b").rglob("*.jsonl"))) == 1
+    folder = tmp_path / "c" / "7-1"                         # a crash mid-call leaves a start without an end
+    folder.mkdir(parents=True)
+    (folder / "attempt-1.jsonl").write_text(json.dumps(rows[0]) + "\n")
+    plan = sel.run_plan(rows, MOCK, RCFG, tmp_path / "c")
+    assert len(plan["todo"]) == 3 and plan["spent_usd"] == pytest.approx(bound, abs=1e-6)
+
+
+def test_run_needs_the_approved_inputs(tmp_path):
+    tasks, negatives, docs = world()
+    m = sel.write_sample(tasks, negatives, docs, CFG, ranked(), [], tmp_path)
+    with pytest.raises(SystemExit, match="Check A"):
+        sel.approved_inputs(m, tasks, docs, {}, tmp_path)
+    sel._write_csv(tmp_path / "labels_a.csv", [{"query_id": q["query_id"], "docid": d, "role": "", "label": "ambiguous"}
+                                               for q in m["questions"] for d in (q["gold"], *q["distractors"])],
+                   ["query_id", "docid", "role", "label"])
+    with pytest.raises(SystemExit, match="Check B is not approved"):
+        sel.approved_inputs(m, tasks, docs, {"inputs_sha256": None}, tmp_path)
+    digest = sel.inputs_sha(sel.build_inputs(m, {q: t.question for q, t in tasks.items()}, docs))
+    (tmp_path / "preview_features.csv").write_text("x")
+    assert len(sel.approved_inputs(m, tasks, docs, {"inputs_sha256": digest}, tmp_path)) == 6
+    docs[m["questions"][0]["gold"]].url += "?changed"
+    with pytest.raises(SystemExit, match="not the ones approved"):
+        sel.approved_inputs(m, tasks, docs, {"inputs_sha256": digest}, tmp_path)
+
+
+def test_paid_command_refuses_without_the_confirmed_cost(monkeypatch):
+    if not (sel.OUT / "manifest.json").exists() or not (bm.DATA / "corpus").exists():
+        pytest.skip("benchmark data not downloaded")
+    called = []
+    monkeypatch.setattr(sel, "run_calls", lambda *a, **k: called.append(a))
+    monkeypatch.setattr(sel, "RUN", bm.ROOT / "results" / "no_such_run")
+    monkeypatch.setattr("src.runner.git_dirty", lambda: False)
+    sel.main(["run", "--dry-run"])
+    for args in (["run"], ["run", "--confirm-cost", "9.99"]):
+        with pytest.raises(SystemExit, match="nothing was run"):
+            sel.main(args)
+    monkeypatch.setattr("src.runner.git_dirty", lambda: True)
+    with pytest.raises(SystemExit, match="uncommitted"):
+        sel.main(["run", "--confirm-cost", "0.03"])
+    assert called == []

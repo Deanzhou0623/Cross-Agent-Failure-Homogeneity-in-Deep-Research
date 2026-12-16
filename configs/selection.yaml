@@ -11,7 +11,13 @@ search:
   cost_cap_usd: 0.01        # query embeddings only
 
 # Check B approval: the hash printed by `python -m src.selection freeze`. Empty means not approved, so no run.
-inputs_sha256:
+inputs_sha256: f89cc4438c1ad30db21675c2cd35228de4659258ab13a4b90bc7ce6f96d252b4
+
+# The paid run: 30 calls. Model settings (ID, effort, price, max output tokens) come from configs/models.yaml.
+run:
+  model: haiku
+  cost_cap_usd: 0.50
+  expected_output_tokens: 1500   # per call, thinking included; an assumption, used only for the estimate
 
 # Questions seen before this pilot. IDs only, with the source of each group.
 exclude:

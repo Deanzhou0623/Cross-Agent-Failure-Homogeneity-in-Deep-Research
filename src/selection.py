@@ -1,7 +1,6 @@
 """Document-selection pilot (spec 05): which of five document previews does one model open next?
 
-Stages 1 and 2: sampling, Check A, previews, Check B. No model is asked to select anything here. Only
-`search` costs money (one query embedding per question).
+Two commands cost money: `search` (one query embedding per question) and `run` (30 model calls).
 
     python -m src.selection fetch-negatives   # negative_docs IDs -> data/negatives.jsonl (a few MB)
     python -m src.selection search [--dry-run]   # top-100 results per sampled question -> search.json
@@ -11,6 +10,10 @@ Stages 1 and 2: sampling, Check A, previews, Check B. No model is asked to selec
     python -m src.selection labels            # reviewed sheets -> results/selection/labels_a.csv
     python -m src.selection previews          # the 30 model inputs + Check B sheets (local only)
     python -m src.selection freeze            # approved sheets -> preview_features.csv and the hash to freeze
+    python -m src.selection run --dry-run     # call count, cost, paths, and checks; calls nothing
+    python -m src.selection run --confirm-cost X.XX   # PAID, needs the author's approval each time
+    python -m src.selection verify-run        # are the logged calls complete and exactly what was approved?
+    python -m src.selection pack              # encrypt the call logs for committing
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ import hashlib
 import json
 import random
 import re
+import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -30,6 +34,7 @@ import yaml
 from src import benchmark as bm
 
 OUT = bm.ROOT / "results" / "selection"
+RUN = bm.ROOT / "results" / "selection_run"       # <call_id>/attempt-<n>.jsonl, as in the agent study
 NEGATIVES = bm.DATA / "negatives.jsonl"
 LABELS = ("confirmed useful", "plausible near-miss", "clearly irrelevant", "ambiguous")
 REASONS = ("unreadable", "corrupted", "boilerplate", "duplicate", "wrong_annotation")
@@ -604,17 +609,154 @@ def check_b_problems(manifest: dict, inputs: list[dict], rows: list[dict], out: 
 
 
 # --------------------------------------------------------------------------- #
+# Run (spec 05, items 17-21)
+# --------------------------------------------------------------------------- #
+
+def parse_choice(text: str) -> tuple[str | None, str | None]:
+    """(letter, None) or (None, reason). Fixed before the run; a failure is kept, never rerun.
+
+    A line that holds only an ID is the returned ID. Without such a line, the reply must name exactly one
+    candidate, as "Candidate X" or as a bold letter. A bare "A" inside a sentence is never read as an ID.
+    """
+    if not text.strip():
+        return None, "empty reply"
+    label = r"(?:(?:selected|chosen|final|my)\s+)*(?:(?:candidate|answer|choice|selection)\s*)*(?:id)?\s*(?:is)?\s*[:\-]?\s*"
+    lines = [re.sub(r"[*_`#()\[\]\"'$]", "", line).strip() for line in text.splitlines()]
+    alone = {m.group(1) for line in lines if (m := re.fullmatch(rf"(?i:{label}{label})([A-E])[.:]?", line))}
+    named = set(re.findall(r"(?i:candidate(?:\s+id)?)\s*[:\-]?\s*[*_`]*([A-E])\b", text)) | set(re.findall(r"\*\*([A-E])\*\*", text))
+    found = alone or named
+    if len(found) == 1:
+        return found.pop(), None
+    return None, f"names {len(found)} candidates: {', '.join(sorted(found))}" if found else "no candidate ID"
+
+
+def approved_inputs(manifest: dict, tasks: dict, docs: dict[str, Doc], scfg: dict, out: Path = OUT) -> list[dict]:
+    """The 30 inputs, rebuilt from the data. Stops unless they are exactly the ones approved at Check B."""
+    approved_labels(manifest, out)
+    rows = build_inputs(manifest, {q: t.question for q, t in tasks.items()}, docs)
+    if not scfg.get("inputs_sha256"):
+        raise SystemExit("Check B is not approved: inputs_sha256 is empty in configs/selection.yaml")
+    if inputs_sha(rows) != scfg["inputs_sha256"]:
+        raise SystemExit("the inputs are not the ones approved at Check B; nothing was run")
+    if not (out / "preview_features.csv").exists():
+        raise SystemExit("the preview features must be recorded before any model runs; run: freeze")
+    return rows
+
+
+def call_bound(row: dict, mcfg: dict) -> float:
+    """Upper bound for one call: at most one token per UTF-8 byte (plus a margin), and the full output limit."""
+    n = len((row["system"] + row["user"]).encode("utf-8")) + 500
+    price = mcfg["price"]
+    return (n * max(price["input"], price.get("cache_write", 0)) + mcfg["max_output_tokens"] * price["output"]) / 1e6
+
+
+def read_attempts(call_id: str, run: Path = RUN) -> list[dict]:
+    """One dict per attempt: the start event, updated with the end event if there is one."""
+    out = []
+    for p in sorted((run / call_id).glob("attempt-*.jsonl"), key=lambda p: int(p.stem.split("-")[1])):
+        events = [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines()]
+        out.append({**events[0], **(events[1] if len(events) > 1 else {"status": "interrupted"})})
+    return out
+
+
+def run_plan(rows: list[dict], mcfg: dict, rcfg: dict, run: Path = RUN) -> dict:
+    tried = {r["call_id"]: read_attempts(r["call_id"], run) for r in rows}
+    todo = [r for r in rows if not any(a["status"] == "ok" for a in tried[r["call_id"]])]
+    # an interrupted attempt may have been billed, so it counts at its upper bound
+    spent = sum(a.get("cost_usd", call_bound(r, mcfg) if a["status"] == "interrupted" else 0.0)
+                for r in rows for a in tried[r["call_id"]])
+    price = mcfg["price"]
+    estimate = sum(len((r["system"] + r["user"]).encode("utf-8")) / 3.5 * price.get("cache_write", price["input"])
+                   + rcfg["expected_output_tokens"] * price["output"] for r in todo) / 1e6
+    return {"planned": len(rows), "done": len(rows) - len(todo), "todo": todo, "spent_usd": round(spent, 6),
+            "estimated_usd": round(estimate, 4), "max_usd": round(sum(call_bound(r, mcfg) for r in todo), 4),
+            "cap_usd": rcfg["cost_cap_usd"]}
+
+
+def run_calls(rows: list[dict], mcfg: dict, rcfg: dict, run: Path = RUN, meta: dict | None = None) -> dict:
+    """One call per input, each in a new conversation without tools. Finished calls are never repeated."""
+    from src import models
+
+    plan, errors = run_plan(rows, mcfg, rcfg, run), 0
+    for r in plan["todo"]:
+        spent = run_plan(rows, mcfg, rcfg, run)["spent_usd"]
+        if spent + call_bound(r, mcfg) > rcfg["cost_cap_usd"]:
+            raise SystemExit(f"stopped before {r['call_id']}: ${spent:.4f} spent, the next call could cross the cap")
+        folder = run / r["call_id"]
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"attempt-{len(list(folder.glob('attempt-*.jsonl'))) + 1}.jsonl"
+        key = dict(zip("ABCDE", r["docids"]))
+        start = {**r, "attempt": int(path.stem.split("-")[1]), "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                 "candidates": key, "user_sha256": sha(r["user"]), "requested_model": mcfg["model_id"],
+                 "reasoning": mcfg["reasoning"], "max_output_tokens": mcfg["max_output_tokens"], "tools": [], **(meta or {})}
+        with path.open("x", encoding="utf-8") as f:                 # "x": an existing attempt is never overwritten
+            f.write(json.dumps(start, ensure_ascii=False) + "\n")
+            f.flush()
+            try:
+                conv = models.open_conversation(mcfg, r["system"])
+                conv.add_user(r["user"])
+                resp = conv.step([])
+            except Exception as e:                                  # not a study failure: logged, rerun later
+                f.write(json.dumps({"status": "api_error", "error": f"{type(e).__name__}: {e}"[:2000]}) + "\n")
+                errors += 1
+                if errors >= 3:
+                    raise SystemExit("stopped after 3 API errors in a row") from e
+                continue
+            errors, ok = 0, models.served_matches(mcfg["model_id"], resp.model_id)
+            letter, problem = parse_choice(resp.text)
+            f.write(json.dumps({
+                "status": "ok" if ok else "wrong_model", "served_model": resp.model_id, "request": resp.request,
+                "response": resp.text, "reasoning_summary": resp.reasoning_summary, "stop_reason": resp.stop_reason,
+                "choice": letter, "chosen_docid": key.get(letter), "parse_problem": problem, "usage": resp.usage,
+                "cost_usd": resp.cost_usd, "latency_ms": round(resp.latency_ms)}, ensure_ascii=False) + "\n")
+        if not ok:
+            raise SystemExit(f"stopped: asked for {mcfg['model_id']}, got {resp.model_id}")
+        print(f"{r['call_id']}: {letter or 'PARSE FAILURE (' + problem + ')'}  ${resp.cost_usd:.5f}", flush=True)
+    return {k: v for k, v in run_plan(rows, mcfg, rcfg, run).items() if k in ("planned", "done", "spent_usd", "cap_usd")}
+
+
+def verify_run(rows: list[dict], mcfg: dict, rcfg: dict, run: Path = RUN) -> tuple[dict, list[str]]:
+    """(summary, problems). Parse failures are results, so they are counted but are not problems."""
+    from src.models import served_matches
+
+    problems, good = [], []
+    for r in rows:
+        ok = [a for a in read_attempts(r["call_id"], run) if a["status"] == "ok"]
+        if len(ok) != 1:
+            problems.append(f"{r['call_id']}: {len(ok)} finished calls instead of 1")
+            continue
+        a = ok[0]
+        good.append(a)
+        if any(a[k] != r[k] for k in ("system", "user", "docids")):
+            problems.append(f"{r['call_id']}: the logged input is not the approved one")
+        if a["tools"] or not served_matches(mcfg["model_id"], a["served_model"]):
+            problems.append(f"{r['call_id']}: wrong model or tools")
+        if (a["choice"], a["parse_problem"]) != parse_choice(a["response"]) or a["chosen_docid"] != a["candidates"].get(a["choice"]):
+            problems.append(f"{r['call_id']}: the parsed choice does not match the raw reply")
+    if extra := {p.parent.name for p in run.glob("*/attempt-*.jsonl")} - {r["call_id"] for r in rows}:
+        problems.append(f"unplanned calls: {sorted(extra)}")
+    spent = run_plan(rows, mcfg, rcfg, run)["spent_usd"]
+    if spent > rcfg["cost_cap_usd"]:
+        problems.append("over the cost cap")
+    return {"finished": len(good), "parse_failures": sum(a["choice"] is None for a in good), "spent_usd": spent,
+            "other_attempts": sum(len(read_attempts(r["call_id"], run)) for r in rows) - len(good)}, problems
+
+
+# --------------------------------------------------------------------------- #
 # CLI
 # --------------------------------------------------------------------------- #
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("fetch-negatives", "sample", "sheets", "labels", "previews", "freeze"):
+    for name in ("fetch-negatives", "sample", "sheets", "labels", "previews", "freeze", "verify-run", "pack"):
         sub.add_parser(name)
     sp = sub.add_parser("search")
     sp.add_argument("--dry-run", action="store_true")
     sp.add_argument("--question", action="append", default=[], help="also search this reserve question")
+    rn = sub.add_parser("run")
+    rn.add_argument("--dry-run", action="store_true")
+    rn.add_argument("--confirm-cost", type=float, help="the estimate shown by --dry-run; required for a paid run")
     rp = sub.add_parser("replace")
     rp.add_argument("--question", required=True)
     rp.add_argument("--doc", required=True)
@@ -632,7 +774,42 @@ def main(argv: list[str] | None = None) -> None:
         print(f"{len(rows)} labels -> {OUT / 'labels_a.csv'}")
         return
 
+    if args.cmd == "pack":
+        from src.runner import pack
+
+        print(f"{pack(RUN.name)} files encrypted")
+        return
+
     tasks, docs = bm.load_tasks(), load_docs()
+    if args.cmd in ("run", "verify-run"):
+        from src.models import load_model
+        from src.runner import git_dirty
+
+        scfg = bm.load_config("selection")
+        rcfg, mcfg = scfg["run"], load_model(scfg["run"]["model"])
+        rows = approved_inputs(json.loads((OUT / "manifest.json").read_text()), tasks, docs, scfg)
+        if args.cmd == "verify-run":
+            summary, problems = verify_run(rows, mcfg, rcfg)
+            print(json.dumps(summary, indent=1))
+            raise SystemExit("\n".join(problems) if problems else 0)
+        plan = run_plan(rows, mcfg, rcfg)
+        print(json.dumps({
+            "model": mcfg["model_id"], "reasoning": mcfg["reasoning"], "max_output_tokens": mcfg["max_output_tokens"],
+            "tools": [], "inputs_sha256": scfg["inputs_sha256"], **{k: v for k, v in plan.items() if k != "todo"},
+            "todo": len(plan["todo"]), "output": str(RUN.relative_to(bm.ROOT)) + "/<call_id>/attempt-<n>.jsonl",
+            "checks": {"Check A labels": "ok", "inputs match the Check B approval": "ok", "features recorded": "ok",
+                       "worst case within the cap": plan["spent_usd"] + plan["max_usd"] <= plan["cap_usd"],
+                       "src/ and configs/ committed": not git_dirty()}}, indent=1))
+        if args.dry_run or not plan["todo"]:
+            return
+        if git_dirty():
+            raise SystemExit("src/ or configs/ has uncommitted changes; nothing was run")
+        if args.confirm_cost is None or round(args.confirm_cost, 2) != round(plan["estimated_usd"], 2):
+            raise SystemExit(f"PAID RUN: add --confirm-cost {plan['estimated_usd']:.2f} to proceed; nothing was run")
+        bm.load_env()
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=bm.ROOT, capture_output=True, text=True).stdout.strip()
+        print(json.dumps(run_calls(rows, mcfg, rcfg, meta={"git_commit": commit, "inputs_sha256": scfg["inputs_sha256"]})))
+        return
     if args.cmd == "sheets":
         print("sheets written, kept:", write_sheets(json.loads((OUT / "manifest.json").read_text()), tasks, docs))
         return
