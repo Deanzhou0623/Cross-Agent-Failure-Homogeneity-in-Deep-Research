@@ -1,0 +1,32 @@
+# Document-selection pilot (spec 05)
+seed: 42
+n_questions: 10
+n_distractors: 4            # also the minimum of usable negative_docs for a question to be eligible
+min_words: 100              # per document, after the header is removed; a screening rule, not a quality test
+
+# Distractors: top search results for the question text that are not gold or evidence (spec 05, item 5).
+# Retriever settings come from configs/benchmark.yaml.
+search:
+  depth: 100
+  cost_cap_usd: 0.01        # query embeddings only
+
+# Check B approval: the hash printed by `python -m src.selection freeze`. Empty means not approved, so no run.
+inputs_sha256: f89cc4438c1ad30db21675c2cd35228de4659258ab13a4b90bc7ce6f96d252b4
+
+# The paid run: 30 calls per model, in this order. Model settings (ID, effort, price, max output tokens) come from configs/models.yaml.
+run:
+  models: [haiku, gpt_oss, terra]
+  cost_cap_usd: 0.50             # all models together
+  expected_output_tokens: 1500   # per call, thinking included; an assumption, used only for the estimate
+
+# Questions seen before this pilot. IDs only, with the source of each group.
+exclude:
+  study tasks (configs/tasks.yaml): [176, 286, 366, 417, 495, 580, 833, 915, 1111, 1233]
+  rejected in screening (configs/task_screening.yaml): [941, 1236]
+  smoke test: [60, 90, 1128]
+  debug and sample query: [637, 840]
+  "Question's Gambit: five-question trace comparison": [244, 770, 781, 788, 792]
+  "Question's Gambit: second five-question batch": [126, 279, 685, 865, 1043]
+  "Question's Gambit: picked, then not used": [793]
+  "Question's Gambit: 20-question experiment (list rebuilt from its scripts)":
+    [22, 25, 67, 107, 113, 119, 191, 192, 233, 239, 411, 443, 468, 484, 486, 512, 535, 560, 571, 618]

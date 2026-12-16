@@ -19,3 +19,4 @@ __pycache__/
 .pytest_cache/
 results/review/inputs/
 results/review/runs/
+results/selection/review/
