@@ -54,54 +54,98 @@ question,1128,,excluded,already seen: smoke test
 question,1138,,excluded,only 3 gold and 2 negative documents pass screening
 question,1233,,excluded,already seen: study tasks (configs/tasks.yaml)
 question,1236,,excluded,already seen: rejected in screening (configs/task_screening.yaml)
+document,619,45652,excluded,also gold or evidence for this question
+document,619,74406,excluded,also gold or evidence for this question
+document,619,11161,excluded,under 100 words
 question,619,,selected,sample
-document,183,52085,excluded,under 100 words
-document,183,78706,excluded,under 100 words
+document,183,90095,excluded,also gold or evidence for this question
+document,183,61300,excluded,also gold or evidence for this question
+document,183,13987,excluded,under 100 words
+document,183,61245,excluded,also gold or evidence for this question
 question,183,,selected,sample
+document,528,6178,excluded,also gold or evidence for this question
+document,528,63163,excluded,also gold or evidence for this question
+document,528,36876,excluded,under 100 words
+document,528,100033,excluded,also gold or evidence for this question
+document,528,15765,excluded,under 100 words
+document,528,61753,excluded,also gold or evidence for this question
 question,528,,selected,sample
 document,804,74878,excluded,under 100 words
-document,804,89739,excluded,under 100 words
+document,804,74878,excluded,also gold or evidence for this question
+document,804,76975,excluded,also gold or evidence for this question
+document,804,3180,excluded,also gold or evidence for this question
+document,804,87535,excluded,also gold or evidence for this question
+document,804,78641,excluded,also gold or evidence for this question
+document,804,76307,excluded,also gold or evidence for this question
 question,804,,selected,sample
-document,328,11090,excluded,under 100 words
-document,328,26421,excluded,under 100 words
-document,328,61093,excluded,under 100 words
+document,328,8834,excluded,under 100 words
+document,328,73489,excluded,also gold or evidence for this question
+document,328,72989,excluded,also gold or evidence for this question
+document,328,22697,excluded,also gold or evidence for this question
+document,328,79311,excluded,also gold or evidence for this question
+document,328,1429,excluded,also gold or evidence for this question
 document,328,70436,excluded,under 100 words
+document,328,16771,excluded,under 100 words
+document,328,21710,excluded,under 100 words
+document,328,53660,excluded,under 100 words
+document,328,2055,excluded,under 100 words
+document,328,56922,excluded,under 100 words
+document,328,97549,excluded,under 100 words
+document,328,45984,excluded,under 100 words
 document,328,77360,excluded,under 100 words
-document,328,84629,excluded,under 100 words
+document,328,24461,excluded,under 100 words
+document,328,30522,excluded,under 100 words
+document,328,7356,excluded,also gold or evidence for this question
+document,328,24343,excluded,also gold or evidence for this question
+document,328,78940,excluded,under 100 words
+document,328,35893,excluded,under 100 words
+document,328,95133,excluded,under 100 words
+document,328,44683,excluded,under 100 words
+document,328,65458,excluded,under 100 words
+document,328,1602,excluded,under 100 words
+document,328,6361,excluded,under 100 words
+document,328,59836,excluded,under 100 words
+document,328,29060,excluded,under 100 words
+document,328,48543,excluded,under 100 words
+document,328,64769,excluded,under 100 words
 question,328,,selected,sample
-document,140,2326,excluded,under 100 words
-document,140,2477,excluded,under 100 words
-document,140,18976,excluded,under 100 words
-document,140,19749,excluded,under 100 words
-document,140,20814,excluded,under 100 words
-document,140,42964,excluded,under 100 words
-document,140,64935,excluded,under 100 words
-document,140,70798,excluded,under 100 words
-document,140,81706,excluded,under 100 words
-document,140,95152,excluded,under 100 words
+document,140,12493,excluded,also gold or evidence for this question
+document,140,8471,excluded,also gold or evidence for this question
+document,140,99855,excluded,under 100 words
+document,140,44973,excluded,under 100 words
+document,140,29298,excluded,under 100 words
+document,140,33465,excluded,under 100 words
+document,140,47758,excluded,under 100 words
+document,140,31464,excluded,under 100 words
+document,140,483,excluded,under 100 words
+document,140,87200,excluded,under 100 words
 question,140,,selected,sample
-document,1185,7592,excluded,under 100 words
-document,1185,24110,excluded,under 100 words
-document,1185,29849,excluded,under 100 words
-document,1185,35354,excluded,under 100 words
-document,1185,74948,excluded,under 100 words
-document,1185,87821,excluded,under 100 words
+document,1185,33258,excluded,also gold or evidence for this question
+document,1185,38331,excluded,under 100 words
+document,1185,37823,excluded,under 100 words
+document,1185,58097,excluded,also gold or evidence for this question
+document,1185,88726,excluded,also gold or evidence for this question
+document,1185,29766,excluded,under 100 words
 question,1185,,selected,sample
 document,529,37638,excluded,under 100 words
-document,529,211,excluded,under 100 words
-document,529,19755,excluded,under 100 words
-document,529,29849,excluded,under 100 words
+document,529,26114,excluded,also gold or evidence for this question
+document,529,66694,excluded,also gold or evidence for this question
+document,529,99741,excluded,under 100 words
+document,529,80096,excluded,also gold or evidence for this question
+document,529,86908,excluded,also gold or evidence for this question
+document,529,75563,excluded,under 100 words
+document,529,61222,excluded,under 100 words
 question,529,,selected,sample
-document,449,2416,excluded,under 100 words
+document,449,78401,excluded,also gold or evidence for this question
+document,449,88807,excluded,also gold or evidence for this question
 document,449,18359,excluded,under 100 words
-document,449,29849,excluded,under 100 words
-document,449,34187,excluded,under 100 words
-document,449,35848,excluded,under 100 words
-document,449,51468,excluded,under 100 words
+document,449,22130,excluded,also gold or evidence for this question
+document,449,66658,excluded,also gold or evidence for this question
 document,449,57882,excluded,under 100 words
-document,449,65114,excluded,under 100 words
-document,449,76089,excluded,under 100 words
+document,449,92347,excluded,also gold or evidence for this question
+document,449,23016,excluded,also gold or evidence for this question
 question,449,,selected,sample
-document,702,10793,excluded,under 100 words
-document,702,65848,excluded,under 100 words
+document,702,56072,excluded,under 100 words
+document,702,68623,excluded,also gold or evidence for this question
+document,702,46430,excluded,also gold or evidence for this question
 question,702,,selected,sample
