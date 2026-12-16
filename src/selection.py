@@ -423,10 +423,12 @@ def main(argv: list[str] | None = None) -> None:
         bm.load_env()
         cfg, saved = bm.load_config(), read_search()
         qids = question_order(tasks, negatives, docs, scfg)[0][:scfg["n_questions"]] + args.question
-        report = search_questions(qids, tasks, saved, lambda: bm.make_backend(cfg), cfg, scfg, args.dry_run)
-        if "cost_usd" in report:
-            (OUT / "search.json").write_text(json.dumps(saved, indent=1) + "\n")
-        print(report)
+        before = len(saved)
+        try:
+            print(search_questions(qids, tasks, saved, lambda: bm.make_backend(cfg), cfg, scfg, args.dry_run))
+        finally:                                    # keep results already paid for if a later call fails
+            if len(saved) > before:
+                (OUT / "search.json").write_text(json.dumps(saved, indent=1) + "\n")
         return
     replacements = read_replacements()
     if args.cmd == "replace":
